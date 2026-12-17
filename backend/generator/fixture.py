@@ -12,6 +12,7 @@ def load_fixture_inputs() -> (
 ):
     """Load validated pipeline data without crawling a site or calling a model."""
     fixture_dir = Path(__file__).resolve().parents[2] / "tests" / "fixtures" / "schemas"
+    # Pair one valid source record and analysis with the matching site-level fixture.
     pages = [PageRecord.model_validate_json((fixture_dir / "page_record.valid.json").read_text())]
     analyses = [
         PageAnalysis.model_validate_json((fixture_dir / "page_analysis.valid.json").read_text())

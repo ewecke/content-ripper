@@ -1,3 +1,4 @@
+/* Shared color tokens and typography for the light application theme. */
 :root {
   color-scheme: light;
   font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
@@ -25,6 +26,7 @@
   font-optical-sizing: auto;
 }
 
+/* Normalize sizing and establish accessible defaults for the page. */
 * { box-sizing: border-box; }
 html { min-width: 320px; scroll-behavior: smooth; }
 body { min-width: 320px; min-height: 100vh; margin: 0; background: var(--paper); }
@@ -33,6 +35,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 ::selection { color: #173d2c; background: #cce6d8; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
 
+/* Brand header and top-level page frame. */
 .app-shell { min-height: 100vh; }
 .topbar {
   display: flex;
@@ -70,6 +73,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .status-dot, .live-mark > span { width: 8px; height: 8px; flex: 0 0 auto; background: #367452; border-radius: 50%; }
 
 .main-content { width: min(100% - 48px, 1000px); margin: 0 auto; }
+/* Introductory copy and its visual divider. */
 .intro {
   display: flex;
   min-height: 238px;
@@ -90,6 +94,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 }
 .intro-description { max-width: 66ch; margin: 17px 0 0; color: var(--muted); font-size: 1rem; line-height: 1.65; }
 
+/* Crawl form layout, labels, controls, and authorization inputs. */
 .request-section, .run-section { padding: 38px 0 54px; }
 .section-heading, .result-section-heading {
   display: flex;
@@ -142,6 +147,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .select-wrap select { appearance: none; padding-right: 38px; }
 .select-wrap > svg { position: absolute; top: 50%; right: 13px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; transform: translateY(-50%); }
 
+/* Custom checkbox treatment and form submission actions. */
 .check-row, .authorization-row { display: flex; position: relative; align-items: flex-start; gap: 11px; cursor: pointer; }
 .check-row { margin-top: 23px; }
 .check-row > input { position: absolute; width: 1px; height: 1px; opacity: 0; }
@@ -190,6 +196,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .button-spinner { width: 15px; height: 15px; border: 2px solid rgb(255 255 255 / 45%); border-top-color: white; border-radius: 50%; animation: spin 650ms linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
+/* Run actions, progress stages, and live status indicators. */
 .run-section { min-height: 360px; }
 .run-heading { align-items: center; padding-bottom: 21px; border-bottom: 1px solid var(--line-strong); }
 .run-heading h2 { font-size: 1.42rem; }
@@ -221,6 +228,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .upcoming .stage-marker > span { width: 5px; height: 5px; background: #a9b7ab; border-radius: 50%; }
 .stage-status { margin-left: auto; color: var(--accent); font-size: 0.69rem; font-weight: 550; }
 
+/* Failure, inline error, empty-state, and warning messages. */
 .failure-panel, .inline-error { display: flex; align-items: flex-start; gap: 13px; }
 .failure-panel { margin: 25px 0; padding: 17px 0; color: var(--error); border-bottom: 1px solid #e8d0ce; }
 .failure-symbol { display: grid; width: 23px; height: 23px; flex: 0 0 auto; place-items: center; }
@@ -236,6 +244,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .warning-list summary { cursor: pointer; font-weight: 630; }
 .warning-list ul { display: grid; gap: 7px; margin: 10px 0 1px; padding-left: 19px; line-height: 1.45; }
 
+/* Completed-run summary and generated content-map frame. */
 .results-content { padding-top: 22px; }
 .result-summary { display: flex; flex-wrap: wrap; gap: 16px 34px; padding: 0 0 23px; border-bottom: 1px solid var(--line); }
 .result-summary > div { display: grid; gap: 3px; }
@@ -249,6 +258,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .text-link:hover, .download-link:hover { color: #0d3e2b; }
 .text-link svg { width: 15px; height: 15px; }
 .map-frame { display: block; width: 100%; min-height: 560px; background: var(--surface); border: 1px solid var(--line); border-radius: 7px; }
+/* Recommendation table, priority tags, and generated file links. */
 .improvement-heading { align-items: flex-end; }
 .filter-control { display: flex; align-items: center; gap: 9px; }
 .filter-control > span { margin: 0; font-size: 0.74rem; }
@@ -283,10 +293,12 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
 .limitations strong { color: #293d30; font-size: 0.82rem; font-weight: 660; }
 .limitations p { max-width: 75ch; margin: 5px 0 0; color: var(--muted); font-size: 0.77rem; line-height: 1.55; }
 
+/* Footer and responsive layouts for smaller screens. */
 .page-footer { display: flex; justify-content: space-between; gap: 20px; padding: 18px 0 26px; color: var(--muted); font-size: 0.72rem; }
 .page-footer a { color: var(--accent-strong); text-underline-offset: 3px; }
 .page-footer a:hover { color: #0d3e2b; }
 
+/* Reflow form, progress, and map sections for tablet and phone widths. */
 @media (max-width: 680px) {
   .topbar { min-height: 64px; padding: 12px 18px; }
   .topbar-note { max-width: 155px; font-size: 0.71rem; line-height: 1.35; }
@@ -307,6 +319,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   .map-frame { min-height: 490px; }
 }
 
+/* Tighten spacing and stack controls on narrow phones. */
 @media (max-width: 440px) {
   .topbar { gap: 12px; padding-inline: 14px; }
   .brand { gap: 8px; font-size: 0.88rem; }
@@ -345,6 +358,7 @@ button, a, input, select { -webkit-tap-highlight-color: transparent; }
   .page-footer { align-items: flex-start; font-size: 0.68rem; }
 }
 
+/* Honor the operating system's reduced-motion preference. */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }

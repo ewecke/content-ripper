@@ -20,10 +20,12 @@ PROMPT_INJECTION_FIXTURE = ROOT / "tests" / "fixtures" / "sites" / "prompt_injec
 
 
 def run(coroutine):
+    """Run an awaitable to completion for a synchronous test assertion."""
     return asyncio.run(coroutine)
 
 
 def make_page(page_id: str = "p_001", *, title: str = "Products") -> PageRecord:
+    """Build a valid page record with optional test overrides."""
     value = json.loads(VALID_PAGE_RECORD.read_text(encoding="utf-8"))
     value["page_id"] = page_id
     value["url"] = f"https://example.com/{page_id}"
@@ -33,6 +35,7 @@ def make_page(page_id: str = "p_001", *, title: str = "Products") -> PageRecord:
 
 
 def make_analysis(page_id: str = "p_001") -> dict:
+    """Build a valid evidence-bearing page analysis for tests."""
     return {
         "page_id": page_id,
         "page_type": "listing",
@@ -61,6 +64,7 @@ def make_analysis(page_id: str = "p_001") -> dict:
 
 
 def make_response(parsed: dict, *, input_tokens: int = 400, output_tokens: int = 100):
+    """Build a model response stub with parsed output and token usage."""
     return SimpleNamespace(
         output_parsed=parsed,
         usage=SimpleNamespace(
@@ -74,10 +78,12 @@ def make_response(parsed: dict, *, input_tokens: int = 400, output_tokens: int =
 
 class FakeResponses:
     def __init__(self, responses: list[object] | None = None) -> None:
+        """Initialize FakeResponses with its fixture data."""
         self.response_queue = list(responses or [])
         self.calls: list[dict] = []
 
     async def parse(self, **kwargs):
+        """Return the next fake structured response and record the model-call arguments."""
         self.calls.append(kwargs)
         if self.response_queue:
             response = self.response_queue.pop(0)
@@ -88,6 +94,7 @@ class FakeResponses:
 
 
 def make_request(**updates) -> CrawlRequest:
+    """Build a valid crawl request with optional test overrides."""
     values = {
         "url": "https://example.com",
         "max_pages": 10,
@@ -101,6 +108,7 @@ def make_request(**updates) -> CrawlRequest:
 
 
 def test_page_analysis_uses_structured_responses_and_persists_results(tmp_path: Path) -> None:
+    """Test page analysis uses structured responses and persists results."""
     run_dir = tmp_path / "analysis-run"
     run_dir.mkdir()
     (run_dir / "run-report.json").write_text(
@@ -132,6 +140,7 @@ def test_page_analysis_uses_structured_responses_and_persists_results(tmp_path: 
 
 
 def test_invalid_model_output_gets_one_correction_attempt(tmp_path: Path) -> None:
+    """Test invalid model output gets one correction attempt."""
     client = FakeResponses(
         [
             make_response({"page_id": "p_001", "page_type": "unknown"}),
@@ -149,6 +158,7 @@ def test_invalid_model_output_gets_one_correction_attempt(tmp_path: Path) -> Non
 
 
 def test_page_is_marked_failed_after_second_invalid_response(tmp_path: Path) -> None:
+    """Test page is marked failed after second invalid response."""
     invalid = make_response({"page_id": "p_001", "page_type": "unknown"})
     client = FakeResponses([invalid, invalid])
     analyzer = PageAnalyzer(client=client, model="gpt-6-luna", data_dir=tmp_path)
@@ -164,6 +174,7 @@ def test_page_is_marked_failed_after_second_invalid_response(tmp_path: Path) -> 
 
 
 def test_unsupported_evidence_is_removed_and_claim_is_dropped() -> None:
+    """Test unsupported evidence is removed and claim is dropped."""
     page = make_page()
     value = make_analysis()
     value["sections"][0]["evidence"].append("made-up evidence")
@@ -180,6 +191,7 @@ def test_unsupported_evidence_is_removed_and_claim_is_dropped() -> None:
 
 
 def test_prompt_injection_stays_inside_escaped_untrusted_data(tmp_path: Path) -> None:
+    """Test prompt injection stays inside escaped untrusted data."""
     html = PROMPT_INJECTION_FIXTURE.read_text(encoding="utf-8")
     extracted = extract_page(html, "https://example.com/about")
     value = json.loads(VALID_PAGE_RECORD.read_text(encoding="utf-8"))
@@ -223,6 +235,7 @@ def test_prompt_injection_stays_inside_escaped_untrusted_data(tmp_path: Path) ->
 
 
 def test_analysis_cache_skips_repeated_model_call(tmp_path: Path) -> None:
+    """Test analysis cache skips repeated model call."""
     analysis_with_bad_evidence = make_analysis()
     analysis_with_bad_evidence["issues"][0]["evidence"].append("unsupported claim evidence")
     client = FakeResponses([make_response(analysis_with_bad_evidence)])
@@ -241,11 +254,13 @@ def test_analysis_cache_skips_repeated_model_call(tmp_path: Path) -> None:
 
 
 def test_analyzer_limits_concurrent_calls_to_five(tmp_path: Path) -> None:
+    """Test analyzer limits concurrent calls to five."""
     class SlowResponses(FakeResponses):
         active = 0
         peak = 0
 
         async def parse(self, **kwargs):
+            """Return a valid fake analysis response for each page request."""
             self.calls.append(kwargs)
             self.active += 1
             self.peak = max(self.peak, self.active)
@@ -265,6 +280,7 @@ def test_analyzer_limits_concurrent_calls_to_five(tmp_path: Path) -> None:
 
 
 def test_rate_limit_retries_use_exponential_backoff(tmp_path: Path) -> None:
+    """Test rate limit retries use exponential backoff."""
     class FakeRateLimitError(Exception):
         pass
 
@@ -278,6 +294,7 @@ def test_rate_limit_retries_use_exponential_backoff(tmp_path: Path) -> None:
     )
 
     async def record_sleep(delay: float) -> None:
+        """Record the retry delay without waiting during the test."""
         delays.append(delay)
 
     analyzer = PageAnalyzer(
@@ -297,6 +314,7 @@ def test_rate_limit_retries_use_exponential_backoff(tmp_path: Path) -> None:
 
 
 def test_analyzer_requires_authorization_before_any_model_call(tmp_path: Path) -> None:
+    """Test analyzer requires authorization before any model call."""
     client = FakeResponses()
     analyzer = PageAnalyzer(client=client, model="gpt-6-luna", data_dir=tmp_path)
     request = CrawlRequest.model_construct(url="https://example.com", authorization_confirmed=False)

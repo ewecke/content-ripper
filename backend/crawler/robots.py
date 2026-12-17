@@ -23,10 +23,12 @@ class RobotsPolicy:
     unavailable: bool = False
 
     def can_fetch(self, url: str, user_agent: str) -> bool:
+        """Check whether robots.txt permits fetching the requested URL."""
         return self.parser.can_fetch(user_agent, url)
 
 
 def _deny_all_parser(robots_url: str) -> RobotFileParser:
+    """Create a robots parser that disallows crawling after policy retrieval fails."""
     parser = RobotFileParser(robots_url)
     parser.parse(["User-agent: *", "Disallow: /"])
     return parser
@@ -38,6 +40,7 @@ async def fetch_robots_policy(
     *,
     user_agent: str,
 ) -> RobotsPolicy:
+    """Fetch robots.txt and return its crawl rules, delay, and same-site sitemaps."""
     parts = urlsplit(home_url)
     robots_url = urlunsplit((parts.scheme, parts.netloc, "/robots.txt", "", ""))
     parser = RobotFileParser(robots_url)
@@ -69,6 +72,7 @@ async def fetch_robots_policy(
         delay = None
 
     sitemaps = parser.site_maps() or []
+    # Keep only normalized sitemap URLs on the current site.
     valid_sitemaps_list = []
     for sitemap in sitemaps:
         if not is_same_site(sitemap, parts.hostname or ""):
@@ -94,6 +98,7 @@ async def discover_sitemap_urls(
     root_sitemap = urlunsplit((parts.scheme, parts.netloc, "/sitemap.xml", "", ""))
     sitemap_queue = list(policy.sitemaps) or [root_sitemap]
     visited_sitemaps: set[str] = set()
+    # Track sitemap documents separately from discovered page URLs to prevent loops.
     pages: list[str] = []
     seen_pages: set[str] = set()
 
@@ -127,6 +132,7 @@ async def discover_sitemap_urls(
             continue
 
         root_name = root.tag.rsplit("}", maxsplit=1)[-1].lower()
+        # Read <loc> entries once, then classify the document as a sitemap index or page list.
         locations = [
             (node.text or "").strip()
             for node in root.iter()

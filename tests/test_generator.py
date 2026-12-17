@@ -18,6 +18,7 @@ FIXED_NOW = datetime(2026, 12, 15, 10, 30, tzinfo=UTC)
 
 
 def _generate(tmp_path: Path, *, page_overrides: dict | None = None):
+    """Generate a fixture Rebuild Pack for the test case."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     if page_overrides:
         pages[0] = pages[0].model_copy(update=page_overrides)
@@ -34,6 +35,7 @@ def _generate(tmp_path: Path, *, page_overrides: dict | None = None):
 
 
 def _normalized_run_report(text: str) -> str:
+    """Normalize generated report text for deterministic comparisons."""
     report = json.loads(text)
     report["duration_seconds"] = 0.0
     report["generation"]["duration_seconds"] = 0.0
@@ -41,6 +43,7 @@ def _normalized_run_report(text: str) -> str:
 
 
 def test_fixture_pack_matches_approved_snapshots(tmp_path: Path) -> None:
+    """Test fixture pack matches approved snapshots."""
     result = _generate(tmp_path)
     output = result.output_dir
     actual_paths = {
@@ -62,6 +65,7 @@ def test_fixture_pack_matches_approved_snapshots(tmp_path: Path) -> None:
 
 
 def test_content_map_keeps_hostile_source_text_inert(tmp_path: Path) -> None:
+    """Test content map keeps hostile source text inert."""
     hostile = "</script><script>alert('source')</script> {{untrusted}}"
     result = _generate(tmp_path, page_overrides={"title": hostile, "main_text": hostile})
     html = (result.output_dir / "content-map.html").read_text(encoding="utf-8")
@@ -73,6 +77,7 @@ def test_content_map_keeps_hostile_source_text_inert(tmp_path: Path) -> None:
 
 
 def test_generated_files_redact_sensitive_url_query_values(tmp_path: Path) -> None:
+    """Test generated files redact sensitive url query values."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     secret = "fixture-secret-value"
     pages[0] = pages[0].model_copy(
@@ -112,6 +117,7 @@ def test_generated_files_redact_sensitive_url_query_values(tmp_path: Path) -> No
 
 
 def test_run_report_combines_pipeline_usage_costs_failures_and_warnings(tmp_path: Path) -> None:
+    """Test run report combines pipeline usage costs failures and warnings."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     run_dir = tmp_path / "reported"
     run_dir.mkdir()
@@ -177,6 +183,7 @@ def test_run_report_combines_pipeline_usage_costs_failures_and_warnings(tmp_path
 
 
 def test_generator_rejects_path_traversal_run_id(tmp_path: Path) -> None:
+    """Test generator rejects path traversal run id."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     generator = RebuildPackGenerator(data_dir=tmp_path, clock=lambda: FIXED_NOW)
 
@@ -185,6 +192,7 @@ def test_generator_rejects_path_traversal_run_id(tmp_path: Path) -> None:
 
 
 def test_pack_validator_rejects_unresolved_template_placeholder() -> None:
+    """Test pack validator rejects unresolved template placeholder."""
     files = {
         "README.md": "",
         "REBUILD_BRIEF.md": "\n".join(f"## {number}. Section" for number in range(13))

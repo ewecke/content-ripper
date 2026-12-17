@@ -26,6 +26,7 @@ from backend.schemas import CrawlRequest, PageAnalysis, PageRecord, SiteSynthesi
 
 _RUN_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 _PAGE_ID_PATTERN = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
+# Query keys whose values must be removed before URLs are written to generated files.
 _SENSITIVE_QUERY_KEYS = {
     "access_token",
     "api_key",
@@ -67,6 +68,7 @@ class RebuildPackGenerator:
         template_dir: Path | None = None,
         clock: Clock | None = None,
     ) -> None:
+        """Initialize RebuildPackGenerator with its dependencies and runtime state."""
         self.data_dir = data_dir
         self.template_dir = template_dir or Path(__file__).resolve().parents[2] / "templates"
         self.clock = clock or (lambda: datetime.now(UTC))
@@ -90,6 +92,7 @@ class RebuildPackGenerator:
         template_dir: Path | None = None,
         clock: Clock | None = None,
     ) -> RebuildPackGenerator:
+        """Create a pack generator using the configured storage and template locations."""
         configured = settings or get_settings()
         return cls(
             data_dir=configured.data_dir,
@@ -107,6 +110,7 @@ class RebuildPackGenerator:
         run_id: str,
         warnings: Sequence[str] = (),
     ) -> GenerationResult:
+        """Generate and validate the complete Rebuild Pack for one completed crawl."""
         if request.authorization_confirmed is not True:
             raise PackGenerationError("Authorization must be confirmed before pack generation")
         if not _RUN_ID_PATTERN.fullmatch(run_id):
@@ -114,12 +118,14 @@ class RebuildPackGenerator:
         if not pages:
             raise PackGenerationError("At least one crawled page is required")
 
+        # Preserve crawl order while checking every downstream reference against stable page IDs.
         page_ids = [page.page_id for page in pages]
         if len(set(page_ids)) != len(page_ids):
             raise PackGenerationError("PageRecord page_id values must be unique")
         if any(not _PAGE_ID_PATTERN.fullmatch(page_id) for page_id in page_ids):
             raise PackGenerationError("page_id contains invalid characters")
 
+        # Join validated analyses to page records by their shared stable identifier.
         analysis_by_id = {analysis.page_id: analysis for analysis in analyses}
         if len(analysis_by_id) != len(analyses):
             raise PackGenerationError("PageAnalysis page_id values must be unique")
@@ -144,8 +150,11 @@ class RebuildPackGenerator:
             f"and recorded {len(synthesis.improvements)} prioritized {improvement_word}."
         )
         sitemap_outline = _sitemap_outline(synthesis.information_architecture)
+        # These summary collections feed the brief and page templates.
         top_level_navigation = [node.label for node in synthesis.information_architecture]
+        # Resolve page IDs to display titles for generated brief tables.
         page_labels = {page["page_id"]: page["display_name"] for page in page_contexts}
+        # Include only pages with observed forms in the brief's form summary.
         forms = [
             {
                 "page_id": page.page_id,
@@ -155,6 +164,7 @@ class RebuildPackGenerator:
             for page in pages
             if page.forms
         ]
+        # The implementation stack remains unselected for the site owner to decide.
         stack_rows = [
             {
                 "layer": layer,
@@ -212,6 +222,7 @@ class RebuildPackGenerator:
             file_count=8 + len(page_files),
         )
 
+        # Map each stable pack filename to its rendered contents before writing files.
         rendered: dict[str, str] = {
             "README.md": readme_text,
             "REBUILD_BRIEF.md": brief_text,
@@ -308,6 +319,8 @@ class RebuildPackGenerator:
         pages: list[PageRecord],
         analyses: dict[str, PageAnalysis],
     ) -> tuple[list[dict[str, Any]], dict[str, str]]:
+        """Prepare page records and analyses for consistent output generation."""
+        # Keep template view models and page-file contents in parallel collections.
         page_contexts: list[dict[str, Any]] = []
         page_files: dict[str, str] = {}
         slug_counts: Counter[str] = Counter()
@@ -325,6 +338,7 @@ class RebuildPackGenerator:
             evidence_records = _analysis_evidence_records(analysis)
             evidence_json, evidence_fence = _fenced_json(evidence_records)
             display_name = (page.title or "").strip() or _safe_path(page.url) or page.page_id
+            # This record is the shared view model for a page document and its evidence.
             page_context = {
                 "index": index,
                 "page_id": page.page_id,
@@ -367,6 +381,7 @@ class RebuildPackGenerator:
         generation_duration_seconds: float,
         output_files: list[str],
     ) -> dict[str, Any]:
+        """Combine crawl, analysis, synthesis, and output details into the run report."""
         prior_analysis = prior_report.get("analysis", {})
         prior_synthesis = prior_report.get("synthesis", {})
         prior_crawl = prior_report.get("crawl", {})
@@ -376,10 +391,12 @@ class RebuildPackGenerator:
 
         analysis_usage = prior_analysis.get("usage", {})
         synthesis_usage = prior_synthesis.get("usage", {})
+        # Aggregate token counts by type and retain stage costs for the run report.
         token_totals = {
             key: _safe_int(analysis_usage.get(key)) + _safe_int(synthesis_usage.get(key))
             for key in ("input_tokens", "output_tokens", "cached_input_tokens", "total_tokens")
         }
+        # A total is reportable only when each model-backed stage exposes a cost estimate.
         stage_costs = [
             stage.get("estimated_cost_usd")
             for stage in (prior_analysis, prior_synthesis)
@@ -421,6 +438,7 @@ class RebuildPackGenerator:
         }
 
     def _write_outputs(self, output_dir: Path, files: dict[str, str]) -> None:
+        """Write generated pack files beneath the run output directory."""
         output_dir.mkdir(parents=True, exist_ok=True)
         for relative_path, contents in files.items():
             destination = output_dir / relative_path
@@ -434,6 +452,8 @@ class RebuildPackGenerator:
         rendered: dict[str, str],
         expected_page_files: set[str],
     ) -> None:
+        """Validate the files that were written to the output directory."""
+        # Track files as they are written so validation can inspect the exact output set.
         written: dict[str, str] = {}
         for relative_path in rendered:
             path = output_dir / relative_path
@@ -445,6 +465,7 @@ class RebuildPackGenerator:
 
 
 def _safe_site_origin(url: str) -> str:
+    """Return the sanitized origin used in generated documentation."""
     try:
         parts = urlsplit(url)
     except ValueError:
@@ -460,12 +481,14 @@ def _safe_site_origin(url: str) -> str:
 
 
 def _site_name(source_url: str) -> str:
+    """Derive a readable site name from the submitted source URL."""
     host = urlsplit(source_url).hostname or "Website"
     label = host.removeprefix("www.").split(".")[0]
     return " ".join(part.capitalize() for part in re.split(r"[-_]+", label) if part) or "Website"
 
 
 def _infer_site_type(analyses: Sequence[PageAnalysis]) -> str:
+    """Infer a broad site category from the analyzed pages."""
     if not analyses:
         return "Not determined [TO CONFIRM]"
     counts = Counter(analysis.page_type for analysis in analyses)
@@ -479,6 +502,7 @@ def _infer_site_type(analyses: Sequence[PageAnalysis]) -> str:
 
 
 def _page_slug(page: PageRecord) -> str:
+    """Create a stable, readable slug for a page output filename."""
     raw_path = urlsplit(page.url).path.strip("/")
     normalized = unicodedata.normalize("NFKD", raw_path).encode("ascii", "ignore").decode("ascii")
     slug = re.sub(r"[^a-zA-Z0-9]+", "-", normalized).strip("-").lower() or "home"
@@ -487,12 +511,14 @@ def _page_slug(page: PageRecord) -> str:
 
 
 def _safe_path(url: str) -> str:
+    """Convert a URL path into a safe relative output path."""
     parts = urlsplit(_safe_url(url))
     path = parts.path or "/"
     return f"{path}?{parts.query}" if parts.query else path
 
 
 def _safe_url(url: str) -> str:
+    """Remove sensitive query values before a URL enters generated output."""
     try:
         parts = urlsplit(url)
     except ValueError:
@@ -501,6 +527,7 @@ def _safe_url(url: str) -> str:
         return "[non-HTTP URL omitted]"
     if parts.username or parts.password:
         return "[credential-bearing URL omitted]"
+    # Retain only non-sensitive query parameters when rebuilding a safe URL.
     query = [
         (key, value)
         for key, value in parse_qsl(parts.query, keep_blank_values=True)
@@ -510,6 +537,7 @@ def _safe_url(url: str) -> str:
 
 
 def _is_sensitive_query_key(key: str) -> bool:
+    """Identify query parameter names that commonly carry secrets or personal data."""
     normalized = re.sub(r"[^a-z0-9]", "", key.casefold())
     return normalized in _SENSITIVE_QUERY_KEYS or normalized.endswith(
         (
@@ -526,6 +554,8 @@ def _is_sensitive_query_key(key: str) -> bool:
 
 
 def _safe_page_record(page: PageRecord) -> dict[str, Any]:
+    """Serialize a page record after sanitizing its URLs and text fields."""
+    # Copy the model to JSON-compatible data, then sanitize every nested URL collection.
     record = page.model_dump(mode="json")
     record["url"] = _safe_url(page.url)
     if page.canonical_url:
@@ -543,8 +573,10 @@ def _safe_page_record(page: PageRecord) -> dict[str, Any]:
 
 
 def _analysis_evidence_records(analysis: PageAnalysis | None) -> list[dict[str, str]]:
+    """Collect the evidence attached to one page analysis."""
     if analysis is None:
         return []
+    # Serialize each evidence-bearing claim as a compact page-level record.
     evidence = []
     for section in analysis.sections:
         evidence.extend({"claim": section.name, "excerpt": item} for item in section.evidence)
@@ -558,6 +590,7 @@ def _analysis_evidence_records(analysis: PageAnalysis | None) -> list[dict[str, 
 
 
 def _fenced_json(value: Any) -> tuple[str, tuple[str, str]]:
+    """Format JSON as a Markdown code fence with a safe fence length."""
     serialized = json.dumps(value, ensure_ascii=False, indent=2)
     longest_backticks = max(
         (len(match.group(0)) for match in re.finditer(r"`+", serialized)), default=0
@@ -572,6 +605,7 @@ def _fenced_json(value: Any) -> tuple[str, tuple[str, str]]:
 
 
 def _markdown_inline(value: Any) -> str:
+    """Escape untrusted text for use inside a Markdown paragraph."""
     text = str(value if value is not None else "")
     text = " ".join(text.replace("\r", "\n").split())
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -605,6 +639,7 @@ def _markdown_block(value: Any) -> str:
 
 
 def _markdown_code(value: Any) -> str:
+    """Choose a safe Markdown fence for the supplied code text."""
     text = " ".join(str(value if value is not None else "").split())
     text = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
     longest_run = max((len(match.group(0)) for match in re.finditer(r"`+", text)), default=0)
@@ -614,6 +649,8 @@ def _markdown_code(value: Any) -> str:
 
 
 def _sitemap_outline(nodes, depth: int = 0) -> str:
+    """Render the site hierarchy as an indented Markdown outline."""
+    # Accumulate hierarchy lines in traversal order before joining the Markdown outline.
     lines = []
     for node in nodes:
         lines.append(
@@ -632,6 +669,8 @@ def _render_sitemap_json(
     analyses: dict[str, PageAnalysis],
     synthesis: SiteSynthesis,
 ) -> str:
+    """Serialize the validated site hierarchy as sitemap JSON."""
+    # Map page IDs to human-readable titles for cross-tab export references.
     page_items = []
     for page in pages:
         analysis = analyses.get(page.page_id)
@@ -658,6 +697,7 @@ def _render_sitemap_json(
 
 
 def _render_redirects_csv(synthesis: SiteSynthesis) -> str:
+    """Serialize recommended redirects as a CSV file."""
     output = io.StringIO(newline="")
     writer = csv.writer(output, lineterminator="\n")
     writer.writerow(["from", "to", "reason"])
@@ -675,6 +715,8 @@ def _build_content_map_payload(
     synthesis: SiteSynthesis,
     generated_at: datetime,
 ) -> dict[str, Any]:
+    """Build the page and navigation data embedded in the content map."""
+    # Combine observed page data with validated interpretation and evidence for the map.
     map_pages = []
     for page in pages:
         analysis = analyses.get(page.page_id)
@@ -743,7 +785,10 @@ def _build_sheets_export_payload(
     synthesis: SiteSynthesis,
     generated_at: datetime,
 ) -> dict[str, Any]:
+    """Build structured rows for each Google Sheets export tab."""
+    # Resolve page IDs to readable titles across all Google Sheets tabs.
     page_labels = {page.page_id: page.title or page.page_id for page in pages}
+    # Build one export row per page while retaining the page ID to title mapping.
     page_items = []
     for page in pages:
         analysis = analyses.get(page.page_id)
@@ -816,6 +861,8 @@ def _build_sheets_export_payload(
 
 
 def _build_map_tree(synthesis: SiteSynthesis, pages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Convert the validated information architecture into the content-map tree."""
+    # Index page records by path so navigation nodes can attach their page entries.
     page_by_path: dict[str, list[dict[str, Any]]] = {}
     for page in pages:
         path = urlsplit(page["path"]).path.rstrip("/") or "/"
@@ -824,6 +871,7 @@ def _build_map_tree(synthesis: SiteSynthesis, pages: list[dict[str, Any]]) -> li
     attached: set[str] = set()
 
     def convert_node(node) -> dict[str, Any]:
+        """Convert one navigation node and its children to the content-map format."""
         safe_node_path = _safe_path(node.path)
         path = urlsplit(safe_node_path).path.rstrip("/") or "/"
         matching = page_by_path.get(path, [])
@@ -836,7 +884,9 @@ def _build_map_tree(synthesis: SiteSynthesis, pages: list[dict[str, Any]]) -> li
             "children": [convert_node(child) for child in node.children],
         }
 
+    # Convert modeled navigation first, then keep unassigned pages at the root.
     tree = [convert_node(node) for node in synthesis.information_architecture]
+    # Add valid pages omitted from the model hierarchy at the navigation root.
     remaining = [page for page in pages if page["page_id"] not in attached]
     if remaining:
         tree.append(
@@ -852,6 +902,7 @@ def _build_map_tree(synthesis: SiteSynthesis, pages: list[dict[str, Any]]) -> li
 
 
 def _safe_information_architecture(nodes) -> list[dict[str, Any]]:
+    """Return navigation data with only valid page references."""
     return [
         {
             "path": _safe_path(node.path),
@@ -863,6 +914,7 @@ def _safe_information_architecture(nodes) -> list[dict[str, Any]]:
 
 
 def _script_safe_json(value: Any) -> str:
+    """Encode JSON so embedded data cannot escape an HTML script element."""
     serialized = json.dumps(value, ensure_ascii=False, separators=(",", ":"))
     return (
         serialized.replace("&", "\\u0026")
@@ -874,6 +926,7 @@ def _script_safe_json(value: Any) -> str:
 
 
 def _safe_int(value: Any) -> int:
+    """Convert a value to an integer while safely handling invalid input."""
     try:
         return max(0, int(value))
     except (TypeError, ValueError):
@@ -881,6 +934,7 @@ def _safe_int(value: Any) -> int:
 
 
 def _read_prior_report(path: Path) -> dict[str, Any]:
+    """Read the existing run report when it contains valid JSON."""
     if not path.exists():
         return {}
     try:
@@ -893,9 +947,12 @@ def _read_prior_report(path: Path) -> dict[str, Any]:
 
 
 def _collect_warnings(report: dict[str, Any]) -> list[str]:
+    """Collect warning messages from nested run-report data."""
+    # Collect warning messages from nested stage reports for the final run summary.
     warnings: list[str] = []
 
     def visit(value: Any) -> None:
+        """Walk nested report values and collect warning messages."""
         if isinstance(value, dict):
             for key, item in value.items():
                 if key == "warnings" and isinstance(item, list):
@@ -911,6 +968,7 @@ def _collect_warnings(report: dict[str, Any]) -> list[str]:
 
 
 def _atomic_write_text(path: Path, contents: str) -> None:
+    """Write text through a temporary file and atomically replace the destination."""
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path: Path | None = None
     try:

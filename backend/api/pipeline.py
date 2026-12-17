@@ -20,6 +20,7 @@ class RunFailure(RuntimeError):
     """A user-safe, categorized failure while executing a run."""
 
     def __init__(self, code: str, message: str) -> None:
+        """Initialize RunFailure with its dependencies and runtime state."""
         super().__init__(message)
         self.code = code
 
@@ -37,6 +38,7 @@ class PipelineRunner:
     """Run all four pipeline stages without returning website data to the browser."""
 
     def __init__(self, settings: Settings) -> None:
+        """Initialize PipelineRunner with its dependencies and runtime state."""
         self.settings = settings
 
     async def run(
@@ -46,6 +48,7 @@ class PipelineRunner:
         run_id: str,
         progress: ProgressCallback,
     ) -> PipelineOutcome:
+        """Execute the crawl, analysis, synthesis, and generation pipeline in sequence."""
         progress(stage="crawl", pages_done=0, pages_total=request.max_pages)
         crawler = WebsiteCrawler(
             data_dir=self.settings.data_dir,

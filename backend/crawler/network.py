@@ -38,6 +38,7 @@ class ResponseTooLarge(SafeFetchError):
 
 class _PinnedNetworkBackend(AsyncNetworkBackend):
     def __init__(self, target: ValidatedTarget) -> None:
+        """Initialize _PinnedNetworkBackend with its dependencies and runtime state."""
         self._target = target
         self._backend = AnyIOBackend()
 
@@ -49,6 +50,7 @@ class _PinnedNetworkBackend(AsyncNetworkBackend):
         local_address: str | None = None,
         socket_options: tuple[SOCKET_OPTION, ...] | None = None,
     ) -> AsyncNetworkStream:
+        """Open a TCP connection only to the address pinned during URL validation."""
         if host.rstrip(".").lower() != self._target.hostname or port != self._target.port:
             raise httpcore.ConnectError("Connection target does not match the validated hostname")
         return await self._backend.connect_tcp(
@@ -65,9 +67,11 @@ class _PinnedNetworkBackend(AsyncNetworkBackend):
         timeout: float | None = None,
         socket_options: tuple[SOCKET_OPTION, ...] | None = None,
     ) -> AsyncNetworkStream:
+        """Reject Unix-socket connections because crawl targets must be network hosts."""
         raise httpcore.ConnectError("Unix sockets are not available to the crawler")
 
     async def sleep(self, seconds: float) -> None:
+        """Wait for the requested transport delay without changing the pinned destination."""
         await self._backend.sleep(seconds)
 
 
@@ -75,6 +79,7 @@ class PinnedHTTPTransport(httpx.AsyncHTTPTransport):
     """HTTPX transport that connects only to a previously validated IP."""
 
     def __init__(self, target: ValidatedTarget) -> None:
+        """Initialize PinnedHTTPTransport with its dependencies and runtime state."""
         super().__init__(
             trust_env=False, limits=httpx.Limits(max_connections=1, max_keepalive_connections=0)
         )
@@ -102,13 +107,16 @@ class DomainRateLimiter:
         clock: Clock = time.monotonic,
         sleeper: Sleeper = asyncio.sleep,
     ) -> None:
+        """Initialize DomainRateLimiter with its dependencies and runtime state."""
         self.minimum_interval = max(0.0, minimum_interval)
         self._clock = clock
         self._sleeper = sleeper
+        # Track the next permitted request time and serialize waits independently per domain.
         self._next_request: dict[str, float] = {}
         self._locks: dict[str, asyncio.Lock] = {}
 
     async def wait(self, hostname: str, crawl_delay: float | None = None) -> None:
+        """Enforce the per-domain request interval and any robots crawl-delay value."""
         domain = hostname.lower()
         lock = self._locks.setdefault(domain, asyncio.Lock())
         interval = max(self.minimum_interval, crawl_delay or 0.0)
@@ -142,6 +150,7 @@ class SafeFetcher:
         user_agent: str = USER_AGENT,
         blocked_domains: Sequence[str] = (),
     ) -> None:
+        """Initialize SafeFetcher with its dependencies and runtime state."""
         self.resolver = resolver
         self.transport_factory = transport_factory
         self.rate_limiter = rate_limiter or DomainRateLimiter()
@@ -160,6 +169,7 @@ class SafeFetcher:
         origin_hostname: str | None = None,
         rate_domain_key: str | None = None,
     ) -> FetchResponse:
+        """Send a bounded HTTP request through the pinned transport and validate redirects."""
         method = method.upper()
         if method not in {"GET", "HEAD"}:
             raise SafeFetchError("Only GET and HEAD requests are allowed")
@@ -259,6 +269,7 @@ class SafeFetcher:
 
 
 def _same_site_hostname(hostname: str, origin_hostname: str) -> bool:
+    """Check whether a host is the site origin or an allowed www alias."""
     hostname = hostname.rstrip(".").lower()
     origin_hostname = origin_hostname.rstrip(".").lower()
     return hostname == origin_hostname or hostname.removeprefix(

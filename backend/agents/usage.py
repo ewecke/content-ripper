@@ -10,6 +10,7 @@ _GPT_6_LUNA_OUTPUT_PRICE_PER_MILLION = 0.50
 
 
 def read_token_usage(usage: Any) -> dict[str, int]:
+    """Normalize token counts returned by a model API response."""
     if usage is None:
         return {
             "input_tokens": 0,
@@ -34,6 +35,7 @@ def read_token_usage(usage: Any) -> dict[str, int]:
 
 
 def nonnegative_int(value: Any) -> int:
+    """Convert a usage value to a nonnegative integer, defaulting invalid input to zero."""
     try:
         return max(0, int(value))
     except (TypeError, ValueError):

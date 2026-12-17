@@ -59,6 +59,7 @@ class RobotsDeniedError(CrawlerError):
 
 
 class Renderer(Protocol):
+    # Render HTML when JavaScript execution is enabled.
     async def render(
         self,
         html: str,
@@ -66,6 +67,7 @@ class Renderer(Protocol):
         resource_loader: Callable[[str, str], Awaitable[FetchResponse]],
     ) -> str: ...
 
+    # Release the browser resources owned by the renderer.
     async def close(self) -> None: ...
 
 
@@ -92,6 +94,7 @@ class WebsiteCrawler:
         max_broken_link_checks: int = 100,
         blocked_domains: tuple[str, ...] | None = None,
     ) -> None:
+        """Initialize WebsiteCrawler with its dependencies and runtime state."""
         settings = get_settings() if data_dir is None or blocked_domains is None else None
         self.data_dir = data_dir if data_dir is not None else settings.data_dir
         self.blocked_domains = (
@@ -112,6 +115,7 @@ class WebsiteCrawler:
         run_id: str | None = None,
         progress_callback: Callable[[int, int], None] | None = None,
     ) -> CrawlResult:
+        """Crawl the authorized site while applying robots, depth, and page-count limits."""
         if request.authorization_confirmed is not True:
             raise CrawlAuthorizationError("Authorization must be confirmed before crawling")
 
@@ -129,6 +133,7 @@ class WebsiteCrawler:
             raise CrawlerError(str(exc)) from exc
 
         limiter = DomainRateLimiter(minimum_interval=self.minimum_request_interval)
+        # Keep fetch limits and crawler policy together for the safe HTTP client.
         fetcher_options = {
             "resolver": self.resolver,
             "rate_limiter": limiter,
@@ -160,9 +165,11 @@ class WebsiteCrawler:
                 user_agent=USER_AGENT,
                 max_urls=request.max_pages * 20,
             )
+            # Track discovery counts and validation outcomes for the active crawl.
             trap_counts: dict[str, int] = {}
             sitemap_urls = _limit_sitemap_traps(sitemap_urls, request.max_pages, trap_counts)
             queue: deque[tuple[str, int]] = deque([(normalize_url(target.url), 0)])
+            # De-duplicate discovered URLs before queueing them for network access.
             enqueued = {normalize_url(target.url)}
             for sitemap_url in sitemap_urls:
                 depth = _path_depth(sitemap_url)
@@ -170,6 +177,7 @@ class WebsiteCrawler:
                     queue.append((sitemap_url, depth))
                     enqueued.add(sitemap_url)
 
+            # Reuse same-site link status checks when a destination appears more than once.
             broken_status_cache: dict[str, bool] = {}
             broken_link_checks = 0
             broken_link_limit_warning_added = False
@@ -198,6 +206,7 @@ class WebsiteCrawler:
                 if request.render_js or _is_nearly_empty(html):
 
                     async def load_resource(resource_url: str, method: str) -> FetchResponse:
+                        """Fetch and return a same-site resource under crawler safety limits."""
                         if not is_same_site(resource_url, target.hostname):
                             raise SafeFetchError("Cross-site browser resources are blocked")
                         normalized_resource = normalize_url(resource_url)
@@ -218,6 +227,7 @@ class WebsiteCrawler:
                         )
 
                 extracted = extract_page(html, response.url, dict(response.headers))
+                # Preserve failed same-site links for evidence and recommendations.
                 broken_links: list[str] = []
                 for link in extracted.links.internal:
                     if link in broken_status_cache:
@@ -296,6 +306,7 @@ class WebsiteCrawler:
 
 
 def _looks_like_html(response: FetchResponse) -> bool:
+    """Detect whether a response body appears to contain HTML."""
     content_type = response.headers.get("content-type", "").lower()
     if "text/html" in content_type or "application/xhtml+xml" in content_type:
         return True
@@ -304,12 +315,14 @@ def _looks_like_html(response: FetchResponse) -> bool:
 
 
 def _decode_response(response: FetchResponse) -> str:
+    """Decode a fetched response using its declared or detected character set."""
     from backend.crawler.extraction import decode_html
 
     return decode_html(response.body, response.headers.get("content-type"))
 
 
 def _is_nearly_empty(html: str) -> bool:
+    """Detect pages whose extracted content is too sparse to analyze."""
     from bs4 import BeautifulSoup
 
     soup = BeautifulSoup(html, "html.parser")
@@ -317,11 +330,14 @@ def _is_nearly_empty(html: str) -> bool:
 
 
 def _path_depth(url: str) -> int:
+    """Count the meaningful path segments used for crawl-depth limits."""
+    # Ignore empty path segments so repeated slashes do not inflate crawl depth.
     parts = [part for part in urlsplit(url).path.split("/") if part]
     return len(parts)
 
 
 def _crawl_trap_key(url: str) -> str | None:
+    """Normalize a URL into a key used to recognize crawl traps."""
     parts = urlsplit(url)
     if _CALENDAR_PATH.fullmatch(parts.path):
         return f"calendar:{parts.path.split('/')[1].casefold()}"
@@ -340,6 +356,8 @@ def _limit_sitemap_traps(
     max_pages: int,
     counts: dict[str, int],
 ) -> list[str]:
+    """Remove sitemap URLs that match known infinite-crawl patterns."""
+    # Preserve accepted sitemap order while dropping duplicates and crawl-trap paths.
     accepted: list[str] = []
     for url in urls[: max_pages * 20]:
         key = _crawl_trap_key(url)
@@ -357,10 +375,12 @@ def _limit_sitemap_traps(
 
 
 def _is_broken_status(status_code: int) -> bool:
+    """Classify an HTTP status as a broken-link result."""
     return status_code >= 400 and status_code not in {401, 403, 405, 501}
 
 
 def _save_page_record(pages_dir: Path, page: PageRecord) -> None:
+    """Persist one crawled page record as run data."""
     pages_dir.mkdir(parents=True, exist_ok=True)
     destination = pages_dir / f"{page.page_id}.json"
     temporary = destination.with_suffix(".json.tmp")

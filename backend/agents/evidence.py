@@ -19,10 +19,13 @@ class EvidenceCheck:
 
 
 def _normalize(value: str) -> str:
+    """Normalize evidence text before comparing it with source-page content."""
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
 def _evidence_sources(page: PageRecord) -> list[str]:
+    """Build the set of source strings that may support analysis claims."""
+    # Gather every source-record field that may legitimately support a model claim.
     sources = [
         page.url,
         page.title or "",
@@ -65,9 +68,12 @@ def check_analysis_evidence(page: PageRecord, analysis: PageAnalysis) -> Evidenc
     total = verified = rejected = dropped_claims = 0
 
     def filter_claims(claims):
+        """Keep claims only when their evidence can be verified on the source page."""
         nonlocal total, verified, rejected, dropped_claims
+        # A claim survives only when at least one evidence string matches source content.
         kept = []
         for claim in claims:
+            # Track evidence matches separately for the verification-rate report.
             supported = []
             for evidence in claim.evidence:
                 total += 1

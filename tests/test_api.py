@@ -21,11 +21,13 @@ from tests.fixtures.site_server import fixture_resolver
 
 class FakePipelineRunner:
     def __init__(self, data_dir: Path, *, failure: RunFailure | None = None) -> None:
+        """Initialize FakePipelineRunner with its fixture data."""
         self.data_dir = data_dir
         self.failure = failure
         self.calls = 0
 
     async def run(self, request, *, run_id: str, progress) -> PipelineOutcome:
+        """Run an awaitable to completion for a synchronous test assertion."""
         self.calls += 1
         progress(stage="crawl", pages_done=1, pages_total=1)
         progress(stage="analyze", pages_done=1, pages_total=1)
@@ -53,6 +55,7 @@ class FakePipelineRunner:
 
 
 def _settings(tmp_path: Path) -> Settings:
+    """Build isolated application settings for a test directory."""
     return Settings(
         openai_api_key=None,
         openai_model="gpt-6-luna",
@@ -63,10 +66,12 @@ def _settings(tmp_path: Path) -> Settings:
 
 
 def _manager(tmp_path: Path, pipeline: FakePipelineRunner, **limits) -> RunManager:
+    """Build a run manager using the supplied fake pipeline."""
     return RunManager(data_dir=tmp_path, pipeline_runner=pipeline, **limits)
 
 
 def _payload(**updates) -> dict:
+    """Build a valid API request body with optional field overrides."""
     return {
         "url": "https://static.fixture.test/",
         "max_pages": 2,
@@ -79,6 +84,7 @@ def _payload(**updates) -> dict:
 
 
 async def _wait_for_status(client: AsyncClient, run_id: str, status: str) -> dict:
+    """Poll the API until a run reaches the expected status."""
     end = time.monotonic() + 2
     while time.monotonic() < end:
         result = await client.get(f"/runs/{run_id}")
@@ -91,12 +97,14 @@ async def _wait_for_status(client: AsyncClient, run_id: str, status: str) -> dic
 
 
 def test_create_run_stream_status_list_download_and_delete(tmp_path: Path) -> None:
+    """Test create run stream status list download and delete."""
     settings = _settings(tmp_path)
     pipeline = FakePipelineRunner(tmp_path)
     manager = _manager(tmp_path, pipeline)
     app = create_app(settings=settings, manager=manager, resolver=fixture_resolver)
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:
@@ -154,6 +162,7 @@ def test_create_run_stream_status_list_download_and_delete(tmp_path: Path) -> No
 
 
 def test_invalid_authorization_and_non_public_dns_are_rejected(tmp_path: Path) -> None:
+    """Test invalid authorization and non public dns are rejected."""
     settings = _settings(tmp_path)
     pipeline = FakePipelineRunner(tmp_path)
     manager = _manager(tmp_path, pipeline)
@@ -164,6 +173,7 @@ def test_invalid_authorization_and_non_public_dns_are_rejected(tmp_path: Path) -
     )
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:
@@ -178,6 +188,7 @@ def test_invalid_authorization_and_non_public_dns_are_rejected(tmp_path: Path) -
 
 
 def test_robots_failure_has_a_recoverable_status(tmp_path: Path) -> None:
+    """Test robots failure has a recoverable status."""
     settings = _settings(tmp_path)
     pipeline = FakePipelineRunner(
         tmp_path,
@@ -191,6 +202,7 @@ def test_robots_failure_has_a_recoverable_status(tmp_path: Path) -> None:
     )
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:
@@ -205,6 +217,7 @@ def test_robots_failure_has_a_recoverable_status(tmp_path: Path) -> None:
 
 
 def test_rate_limit_and_run_capacity_return_429(tmp_path: Path) -> None:
+    """Test rate limit and run capacity return 429."""
     settings = _settings(tmp_path)
     pipeline = FakePipelineRunner(tmp_path)
     manager = _manager(
@@ -217,6 +230,7 @@ def test_rate_limit_and_run_capacity_return_429(tmp_path: Path) -> None:
     app = create_app(settings=settings, manager=manager, resolver=fixture_resolver)
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:
@@ -232,6 +246,7 @@ def test_rate_limit_and_run_capacity_return_429(tmp_path: Path) -> None:
 
 
 def test_google_sheet_result_is_persisted_and_reused_for_the_same_run(tmp_path: Path) -> None:
+    """Test google sheet result is persisted and reused for the same run."""
     settings = replace(
         _settings(tmp_path),
         google_oauth_client_id="synthetic-client-id",
@@ -243,6 +258,7 @@ def test_google_sheet_result_is_persisted_and_reused_for_the_same_run(tmp_path: 
     spreadsheet_url = "https://docs.google.com/spreadsheets/d/mock-spreadsheet-id/edit"
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:
@@ -291,6 +307,7 @@ def test_google_sheet_result_is_persisted_and_reused_for_the_same_run(tmp_path: 
 
 
 def test_google_sheet_export_blocks_a_second_active_attempt_for_the_run(tmp_path: Path) -> None:
+    """Test google sheet export blocks a second active attempt for the run."""
     settings = replace(
         _settings(tmp_path),
         google_oauth_client_id="synthetic-client-id",
@@ -301,6 +318,7 @@ def test_google_sheet_export_blocks_a_second_active_attempt_for_the_run(tmp_path
     app = create_app(settings=settings, manager=manager, resolver=fixture_resolver)
 
     async def exercise() -> None:
+        """Run the asynchronous API scenario used by this test."""
         async with AsyncClient(
             transport=ASGITransport(app=app), base_url="http://testserver"
         ) as client:

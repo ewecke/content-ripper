@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from backend.config import get_settings
 
 _LANGUAGE_SUBTAG = re.compile(r"^[A-Za-z0-9]{1,8}$")
+# BCP-47 grandfathered tags remain accepted even when they do not follow the modern subtag form.
 _GRANDFATHERED_TAGS = {
     "art-lojban",
     "cel-gaulish",
@@ -138,6 +139,7 @@ class CrawlRequest(BaseModel):
     @field_validator("url")
     @classmethod
     def validate_url_shape(cls, value: str) -> str:
+        """Reject malformed, credential-bearing, local, or non-HTTP crawl URLs."""
         if not value or value != value.strip() or any(char.isspace() for char in value):
             raise ValueError("url must be a non-empty URL without surrounding or embedded spaces")
 
@@ -172,6 +174,7 @@ class CrawlRequest(BaseModel):
     @field_validator("output_language")
     @classmethod
     def validate_output_language(cls, value: str | None) -> str | None:
+        """Require a structurally valid BCP-47 tag for localized output."""
         if value is not None and not _is_bcp47_language_tag(value):
             raise ValueError("output_language must be a valid BCP-47 language tag")
         return value

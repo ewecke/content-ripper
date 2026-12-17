@@ -1,3 +1,4 @@
+# Build the React bundle separately so Node and frontend tooling stay out of the runtime image.
 FROM node:22-bookworm-slim AS frontend-build
 
 WORKDIR /app/frontend
@@ -6,6 +7,7 @@ RUN npm ci
 COPY frontend/ ./
 RUN npm run build
 
+# The runtime image contains only the Python service, browser runtime, and built frontend assets.
 FROM python:3.12-bookworm AS app
 
 COPY --from=ghcr.io/astral-sh/uv:0.13.15 /uv /uvx /bin/
@@ -27,6 +29,7 @@ COPY templates/ ./templates/
 RUN apt-get update \
     && apt-get install -y --no-install-recommends libatomic1 passwd
 
+# Install exactly the locked production dependencies before adding the browser engine.
 RUN uv sync --locked --no-dev
 
 RUN uv run --no-dev playwright install --with-deps chromium \
@@ -34,6 +37,7 @@ RUN uv run --no-dev playwright install --with-deps chromium \
 
 COPY --from=frontend-build /app/frontend/dist ./frontend/dist
 
+# Run with an unprivileged account and grant it access only to the required data directories.
 RUN useradd --create-home --uid 10001 app \
     && mkdir -p /app/data \
     && chown -R app:app /app /ms-playwright

@@ -31,6 +31,7 @@ from tests.fixtures.site_server import FIXTURE_HOSTS, FixtureRenderer, FixtureSi
 
 
 def run(coro):
+    """Run an awaitable to completion for a synchronous test assertion."""
     return asyncio.run(coro)
 
 
@@ -50,13 +51,16 @@ def run(coro):
     ],
 )
 def test_url_validation_rejects_hostile_or_invalid_urls(url: str) -> None:
+    """Test url validation rejects hostile or invalid urls."""
     with pytest.raises(URLValidationError):
         run(validate_url(url, resolver=fixture_resolver))
 
 
 @pytest.mark.parametrize("hostname", ["2130706433", "0x7f000001", "127.1"])
 def test_url_validation_rejects_legacy_loopback_ip_forms(hostname: str) -> None:
+    """Test url validation rejects legacy loopback ip forms."""
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
+        """Return the DNS answers configured for this URL validation case."""
         return ("127.0.0.1",)
 
     with pytest.raises(URLValidationError):
@@ -64,7 +68,9 @@ def test_url_validation_rejects_legacy_loopback_ip_forms(hostname: str) -> None:
 
 
 def test_url_validation_rejects_mixed_public_and_private_dns_answers() -> None:
+    """Test url validation rejects mixed public and private dns answers."""
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
+        """Return the DNS answers configured for this URL validation case."""
         return ("93.184.216.34", "10.0.0.2")
 
     with pytest.raises(URLValidationError):
@@ -72,6 +78,7 @@ def test_url_validation_rejects_mixed_public_and_private_dns_answers() -> None:
 
 
 def test_url_validation_rejects_configured_blocklist_domains_and_subdomains() -> None:
+    """Test url validation rejects configured blocklist domains and subdomains."""
     with pytest.raises(URLValidationError, match="blocklist"):
         run(
             validate_url(
@@ -83,34 +90,40 @@ def test_url_validation_rejects_configured_blocklist_domains_and_subdomains() ->
 
 
 def test_url_validation_accepts_public_ip_literal_and_pins_it() -> None:
+    """Test url validation accepts public ip literal and pins it."""
     target = run(validate_url("https://93.184.216.34/path", resolver=fixture_resolver))
     assert target.addresses == ("93.184.216.34",)
     assert target.port == 443
 
 
 def test_normalize_url_removes_tracking_fragment_and_trailing_slash() -> None:
+    """Test normalize url removes tracking fragment and trailing slash."""
     assert normalize_url("https://Example.com/products/?utm_source=x&b=2#a") == (
         "https://example.com/products?b=2"
     )
 
 
 def test_normalize_url_preserves_semantic_query_order() -> None:
+    """Test normalize url preserves semantic query order."""
     assert normalize_url("https://example.test/search?a=1&b=2") != normalize_url(
         "https://example.test/search?b=2&a=1"
     )
 
 
 def test_rate_limiter_enforces_one_request_per_second_per_domain() -> None:
+    """Test rate limiter enforces one request per second per domain."""
     now = [0.0]
     waits: list[float] = []
 
     async def sleep(delay: float) -> None:
+        """Accumulate requested limiter delays without waiting in real time."""
         waits.append(delay)
         now[0] += delay
 
     limiter = DomainRateLimiter(1.0, clock=lambda: now[0], sleeper=sleep)
 
     async def run_limiter() -> None:
+        """Request twice for one host and once for another to check per-host spacing."""
         await limiter.wait("example.test")
         await limiter.wait("example.test")
         await limiter.wait("other.test")
@@ -120,9 +133,11 @@ def test_rate_limiter_enforces_one_request_per_second_per_domain() -> None:
 
 
 def test_safe_fetcher_follows_same_host_redirects_with_user_agent() -> None:
+    """Test safe fetcher follows same host redirects with user agent."""
     requests: list[str] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         requests.append(request.url.path)
         assert request.headers["user-agent"] == USER_AGENT
         if request.url.path == "/start":
@@ -142,12 +157,15 @@ def test_safe_fetcher_follows_same_host_redirects_with_user_agent() -> None:
 
 
 def test_safe_fetcher_allows_www_alias_redirects() -> None:
+    """Test safe fetcher allows www alias redirects."""
     request_hosts: list[str] = []
 
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
+        """Return the DNS answers configured for this URL validation case."""
         return ("93.184.216.34",)
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         request_hosts.append(request.url.host)
         if request.url.host == "example.test":
             return httpx.Response(
@@ -168,9 +186,11 @@ def test_safe_fetcher_allows_www_alias_redirects() -> None:
 
 
 def test_safe_fetcher_rejects_cross_domain_redirects() -> None:
+    """Test safe fetcher rejects cross domain redirects."""
     request_count = 0
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         nonlocal request_count
         request_count += 1
         return httpx.Response(
@@ -190,10 +210,12 @@ def test_safe_fetcher_rejects_cross_domain_redirects() -> None:
 
 
 def test_safe_fetcher_re_resolves_and_blocks_dns_rebinding_on_redirect() -> None:
+    """Test safe fetcher re resolves and blocks dns rebinding on redirect."""
     resolution_count = 0
     request_count = 0
 
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
+        """Return the DNS answers configured for this URL validation case."""
         nonlocal resolution_count
         resolution_count += 1
         if resolution_count <= 2:
@@ -201,6 +223,7 @@ def test_safe_fetcher_re_resolves_and_blocks_dns_rebinding_on_redirect() -> None
         return ("169.254.169.254",)
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         nonlocal request_count
         request_count += 1
         return httpx.Response(302, headers={"location": "/next"}, request=request)
@@ -217,7 +240,9 @@ def test_safe_fetcher_re_resolves_and_blocks_dns_rebinding_on_redirect() -> None
 
 
 def test_safe_fetcher_caps_response_body_size() -> None:
+    """Test safe fetcher caps response body size."""
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         return httpx.Response(200, content=b"x" * 20, request=request)
 
     fetcher = SafeFetcher(
@@ -231,10 +256,12 @@ def test_safe_fetcher_caps_response_body_size() -> None:
 
 
 def test_sitemap_index_is_followed_and_external_urls_are_ignored() -> None:
+    """Test sitemap index is followed and external urls are ignored."""
     host = FIXTURE_HOSTS["static"]
     requests: list[str] = []
 
     async def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         requests.append(request.url.path)
         if request.url.path == "/sitemap-index.xml":
             body = (
@@ -277,6 +304,7 @@ def test_sitemap_index_is_followed_and_external_urls_are_ignored() -> None:
 
 
 def test_extract_page_captures_contract_fields() -> None:
+    """Test extract page captures contract fields."""
     html = """<!doctype html><html lang="pt-BR"><head><title>Loja</title>
     <meta name="description" content="Produtos"><link rel="canonical" href="/loja/">
     <meta name="generator" content="WordPress 6.8"></head><body><h1>Produtos</h1>
@@ -297,6 +325,7 @@ def test_extract_page_captures_contract_fields() -> None:
 
 
 def test_extract_page_preserves_main_text_beyond_analysis_input_limit() -> None:
+    """Test extract page preserves main text beyond analysis input limit."""
     page = extract_page(
         f"<html><body><main>{'content ' * 10000}</main></body></html>",
         "https://example.test/",
@@ -307,6 +336,7 @@ def test_extract_page_preserves_main_text_beyond_analysis_input_limit() -> None:
 
 @pytest.mark.parametrize("kind", ["static", "wordpress", "js_heavy"])
 def test_crawler_builds_page_records_from_local_site_snapshots(kind: str, tmp_path: Path) -> None:
+    """Test crawler builds page records from local site snapshots."""
     site = FixtureSite(kind)
     renderer = FixtureRenderer()
     host = FIXTURE_HOSTS[kind]
@@ -348,6 +378,7 @@ def test_crawler_builds_page_records_from_local_site_snapshots(kind: str, tmp_pa
 
 
 def test_crawler_does_not_fetch_disallowed_pages(tmp_path: Path) -> None:
+    """Test crawler does not fetch disallowed pages."""
     site = FixtureSite("static", robots_text="User-agent: *\nDisallow: /\n")
     crawler = WebsiteCrawler(
         data_dir=tmp_path,
@@ -370,6 +401,7 @@ def test_crawler_does_not_fetch_disallowed_pages(tmp_path: Path) -> None:
 
 
 def test_crawler_applies_max_depth_to_sitemap_and_link_discovery(tmp_path: Path) -> None:
+    """Test crawler applies max depth to sitemap and link discovery."""
     site = FixtureSite("static")
     crawler = WebsiteCrawler(
         data_dir=tmp_path,
@@ -391,6 +423,7 @@ def test_crawler_applies_max_depth_to_sitemap_and_link_discovery(tmp_path: Path)
 
 
 def test_crawler_falls_back_to_link_discovery_without_a_sitemap(tmp_path: Path) -> None:
+    """Test crawler falls back to link discovery without a sitemap."""
     site = FixtureSite("static", sitemap_status=404)
     crawler = WebsiteCrawler(
         data_dir=tmp_path,
@@ -413,6 +446,7 @@ def test_crawler_falls_back_to_link_discovery_without_a_sitemap(tmp_path: Path) 
 
 
 def test_crawler_caps_broken_link_checks(tmp_path: Path) -> None:
+    """Test crawler caps broken link checks."""
     site = FixtureSite("static")
     crawler = WebsiteCrawler(
         data_dir=tmp_path,
@@ -435,6 +469,7 @@ def test_crawler_caps_broken_link_checks(tmp_path: Path) -> None:
 
 
 def test_crawler_fails_closed_when_robots_cannot_be_fetched(tmp_path: Path) -> None:
+    """Test crawler fails closed when robots cannot be fetched."""
     site = FixtureSite("static", robots_status=503)
     crawler = WebsiteCrawler(
         data_dir=tmp_path,
@@ -455,6 +490,7 @@ def test_crawler_fails_closed_when_robots_cannot_be_fetched(tmp_path: Path) -> N
 
 
 def test_crawler_requires_explicit_authorization(tmp_path: Path) -> None:
+    """Test crawler requires explicit authorization."""
     crawler = WebsiteCrawler(data_dir=tmp_path, blocked_domains=())
     request = CrawlRequest.model_construct(
         url="https://static.fixture.test/",
@@ -473,10 +509,12 @@ def test_crawler_requires_explicit_authorization(tmp_path: Path) -> None:
     ],
 )
 def test_crawl_trap_patterns_are_classified(url: str, expected_prefix: str) -> None:
+    """Test crawl trap patterns are classified."""
     assert (_crawl_trap_key(url) or "").startswith(expected_prefix)
 
 
 def test_fixture_labels_have_twenty_hand_labeled_pages_per_site() -> None:
+    """Test fixture labels have twenty hand labeled pages per site."""
     labels_path = Path(__file__).parents[1] / "eval" / "labels" / "fixture_sites.json"
     labels = json.loads(labels_path.read_text(encoding="utf-8"))
     assert set(labels) == {"static", "wordpress", "js_heavy"}

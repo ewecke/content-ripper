@@ -12,6 +12,7 @@ class PackValidationError(ValueError):
     """Raised when a generated pack is incomplete or has invalid serialized files."""
 
 
+# Canonical pack artifacts that every successful generation must include.
 REQUIRED_FILES = {
     "README.md",
     "REBUILD_BRIEF.md",
@@ -27,6 +28,7 @@ _BRIEF_SECTION_PATTERN = re.compile(r"^##\s+(\d{1,2})\.", re.MULTILINE)
 
 
 def validate_rendered_pack(files: dict[str, str], expected_page_files: set[str]) -> None:
+    """Check generated files for missing pages, unsafe paths, and unresolved template markers."""
     missing = REQUIRED_FILES - files.keys()
     if missing:
         raise PackValidationError(f"Generated pack is missing required files: {sorted(missing)}")
@@ -34,6 +36,7 @@ def validate_rendered_pack(files: dict[str, str], expected_page_files: set[str])
         raise PackValidationError("Rebuild Packs must contain individual files, not ZIP archives")
 
     brief = files["REBUILD_BRIEF.md"]
+    # Compare numbered brief sections with the required section set.
     section_numbers = {int(number) for number in _BRIEF_SECTION_PATTERN.findall(brief)}
     if section_numbers != set(range(13)):
         raise PackValidationError("REBUILD_BRIEF.md must contain sections 0 through 12")
@@ -59,6 +62,7 @@ def validate_rendered_pack(files: dict[str, str], expected_page_files: set[str])
     if any(None in row or any(value is None for value in row.values()) for row in reader):
         raise PackValidationError("redirects.csv contains a malformed row")
 
+    # Derive page Markdown paths from the generated file mapping for completeness checks.
     actual_page_files = {
         path for path in files if path.startswith("pages/") and path.endswith(".md")
     }

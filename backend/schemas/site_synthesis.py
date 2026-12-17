@@ -10,6 +10,7 @@ class InformationArchitectureNode(BaseModel):
 
     path: str
     label: str
+    # Child entries preserve the nested navigation hierarchy returned by synthesis.
     children: list["InformationArchitectureNode"] = Field(default_factory=list)
 
 
@@ -25,6 +26,7 @@ class ContentType(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     name: str
+    # Fields describe the content model; source_pages trace it to analyzed pages.
     fields: list[ContentField] = Field(default_factory=list)
     source_pages: list[str] = Field(default_factory=list)
 
@@ -33,6 +35,7 @@ class ReusableComponent(BaseModel):
     model_config = ConfigDict(extra="forbid", strict=True)
 
     name: str
+    # Page IDs identify where the component was observed.
     used_in: list[str] = Field(default_factory=list)
 
 
@@ -41,6 +44,7 @@ class Improvement(BaseModel):
 
     priority: Literal["high", "medium", "low"]
     issue: str
+    # Related page IDs keep each recommendation traceable to its source.
     pages: list[str] = Field(default_factory=list)
     suggestion: str
     effort: Literal["low", "medium", "high"]
@@ -61,9 +65,13 @@ class SiteSynthesis(BaseModel):
 
     site_purpose: str
     audience: str
+    # These collections form the site-wide structure and recommendations.
     information_architecture: list[InformationArchitectureNode] = Field(default_factory=list)
+    # Content types group observed fields and point back to the pages that support them.
     content_types: list[ContentType] = Field(default_factory=list)
+    # Reusable components and recommendations retain their source page references.
     reusable_components: list[ReusableComponent] = Field(default_factory=list)
     improvements: list[Improvement] = Field(default_factory=list)
+    # Redirects and open questions remain explicit output collections for owner review.
     redirects: list[Redirect] = Field(default_factory=list)
     open_questions: list[str] = Field(default_factory=list)

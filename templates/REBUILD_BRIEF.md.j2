@@ -1,3 +1,4 @@
+{# Build the implementation brief from validated synthesis and source-grounded page records. #}
 # REBUILD BRIEF: {{ site_name | md }}
 
 > Generated on {{ date | md }} from {{ source_url | md }}.  
@@ -24,6 +25,7 @@
 - **Detected technologies:** {% if detected_tech %}See the source data block below.{% else %}No technology signals were detected.{% endif %}{{ "\n" -}}
 - **Current state:** {{ current_state_summary | md }}
 
+{# Keep technology signals visibly separated as observations from the source site. #}
 {% if detected_tech %}
 ### Technology signals (source data)
 
@@ -39,6 +41,7 @@ team before selecting a framework, CMS, styling system, or host.
 
 | Layer | Suggestion | Rationale |
 |---|---|---|
+{# Stack choices are intentionally marked for confirmation by the site owner. #}
 {% for row in stack_rows %}
 | {{ row.layer }} | {{ row.suggestion | md }} | {{ row.rationale | md }} |
 {% endfor %}
@@ -78,6 +81,7 @@ No repeated reusable components were established from the available analyses.
 
 ## 6. Forms and user flows
 
+{# Describe only observed forms; their submit behavior is outside the crawl contract. #}
 {% if forms %}
 The crawl found these form counts. Exact form fields and actions are available in the page records
 listed in section 7; submission behavior was not tested.
@@ -108,6 +112,7 @@ No user flows were established from the supplied page analyses [TO CONFIRM].
 
 ## 7. Page-by-page specification
 
+{# Preserve page-level traceability so each specification links to a source record. #}
 {% for page in pages %}
 ### {{ page.display_name | md }}
 

@@ -22,6 +22,7 @@ class GoogleSheetsExportError(RuntimeError):
     """A user-safe export error; cleanup_failed means an incomplete private sheet may remain."""
 
     def __init__(self, *, cleanup_failed: bool = False) -> None:
+        """Initialize GoogleSheetsExportError with its dependencies and runtime state."""
         self.cleanup_failed = cleanup_failed
         super().__init__("Google Sheets export failed")
 
@@ -34,6 +35,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
     components = _mapping_list(payload.get("components"))
     redirects = _mapping_list(payload.get("redirects"))
 
+    # Each row collection follows the header and column order of its named spreadsheet tab.
     overview = [
         ["Field", "Value"],
         ["Site", _cell(payload.get("site_name"))],
@@ -42,6 +44,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
         ["Pages", len(pages)],
         ["Improvements", len(improvements)],
     ]
+    # Keep page identity and analyzed properties together for row-level traceability.
     page_rows = [
         [
             "Page title",
@@ -55,6 +58,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
             "Page ID",
         ]
     ]
+    # Accumulate each page's section summaries and functionality descriptions separately.
     sections = [["Page title", "Section", "Summary"]]
     functionality = [["Page title", "Description"]]
     for page in pages:
@@ -77,6 +81,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
         for description in _cell_list(page.get("functionality")):
             functionality.append([title, description])
 
+    # These separate tables preserve the normalized recommendation and content-model records.
     improvement_rows = [["Priority", "Issue", "Pages", "Suggestion", "Effort"]]
     for item in improvements:
         improvement_rows.append(
@@ -89,6 +94,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
             ]
         )
 
+    # Flatten nested content fields into readable cells while retaining source page IDs.
     type_rows = [["Content type", "Fields", "Source pages"]]
     for item in content_types:
         fields = []
@@ -103,6 +109,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
             ]
         )
 
+    # The remaining tab rows retain component, redirect, and complete source-text data.
     component_rows = [["Component", "Used on pages"]]
     component_rows.extend(
         [
@@ -111,6 +118,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
         ]
         for item in components
     )
+    # Redirects and complete source text use dedicated tabs with stable column order.
     redirect_rows = [["From", "To", "Reason"]]
     redirect_rows.extend(
         [_cell(item.get("from")), _cell(item.get("to")), _cell(item.get("reason"))]
@@ -118,6 +126,7 @@ def build_tabs(payload: Mapping[str, Any]) -> list[dict[str, Any]]:
     )
     source_text_rows = [["Page title", "URL", "Part", "Text"]]
 
+    # Keep this tab order stable because it is part of the export contract and user workflow.
     return [
         {"title": "Overview", "values": overview},
         {"title": "Pages", "values": page_rows},
@@ -140,6 +149,7 @@ async def create_spreadsheet(
 ) -> str:
     """Create and populate a new private spreadsheet, rolling it back on write failure."""
     tabs = build_tabs(payload)
+    # Google creates one sheet per tab and freezes its header row during spreadsheet creation.
     sheet_records = [
         {
             "properties": {
@@ -150,6 +160,7 @@ async def create_spreadsheet(
         }
         for index, tab in enumerate(tabs)
     ]
+    # The bearer token stays in request headers and is never included in export data or logs.
     headers = {"Authorization": f"Bearer {access_token}"}
     spreadsheet_id: str | None = None
 
@@ -175,6 +186,7 @@ async def create_spreadsheet(
                 raise GoogleSheetsExportError()
             spreadsheet_id = candidate_id
 
+            # Format tab headers and wide text columns for readable spreadsheet output.
             formatting = []
             for index, tab in enumerate(tabs):
                 column_count = max((len(row) for row in tab["values"]), default=1)
@@ -255,6 +267,7 @@ async def create_spreadsheet(
                 json={"requests": formatting},
             )
 
+            # Write structured table values as RAW cells to prevent formula interpretation.
             ranges = [
                 {
                     "range": f"'{tab['title']}'!A1",
@@ -302,10 +315,13 @@ async def _write_source_text(
     pages: list[Mapping[str, Any]],
     page_text_loader: Callable[[str], Awaitable[str]],
 ) -> None:
+    """Write complete page text to ordered rows sized for Google Sheets cells."""
     row_start = 2
+    # Buffer source text rows so each API request stays bounded and starts after the header.
     pending_rows: list[list[Any]] = []
 
     async def flush_rows() -> None:
+        """Send buffered rows using the Sheets API batch-update endpoint."""
         nonlocal row_start, pending_rows
         if not pending_rows:
             return
@@ -365,6 +381,7 @@ async def _request_with_retry(
     url: str,
     **kwargs: Any,
 ) -> httpx.Response:
+    """Retry transient Google API failures with a bounded backoff."""
     for attempt in range(3):
         try:
             response = await client.request(method, url, **kwargs)
@@ -383,22 +400,26 @@ async def _request_with_retry(
 
 
 def _valid_spreadsheet_id(value: str) -> bool:
+    """Validate the spreadsheet identifier returned by Google."""
     return bool(_SPREADSHEET_ID_PATTERN.fullmatch(value))
 
 
 def _mapping_list(value: Any) -> list[Mapping[str, Any]]:
+    """Convert API row mappings into ordered value lists."""
     if not isinstance(value, list):
         return []
     return [item for item in value if isinstance(item, Mapping)]
 
 
 def _cell_list(value: Any) -> list[str]:
+    """Convert a row into Google Sheets cell objects."""
     if not isinstance(value, list):
         return []
     return [_cell(item) for item in value if item is not None]
 
 
 def _cell(value: Any) -> str:
+    """Build one Google Sheets cell value with the requested format."""
     if value is None:
         return ""
     if isinstance(value, str):

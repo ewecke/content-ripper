@@ -1,3 +1,4 @@
+{# Render one page at a time, with validated interpretation before the complete source evidence. #}
 # {{ page.display_name | md }}
 
 **Page type:** {{ page.page_type | md }}  
@@ -8,6 +9,7 @@
 
 {{ page.purpose | md }}
 
+{# Include analysis only when the backend accepted it after schema and evidence validation. #}
 {% if page.analysis %}
 ## Sections and components
 

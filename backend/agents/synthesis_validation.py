@@ -12,7 +12,9 @@ from backend.schemas.page_record import PageRecord
 from backend.schemas.site_synthesis import Improvement, SiteSynthesis
 
 THIN_CONTENT_WORD_LIMIT = 100
+# Numeric ranks let recommendation sorting follow the documented priority order.
 _PRIORITY_ORDER = {"high": 0, "medium": 1, "low": 2}
+# Numeric ranks order effort labels from the smallest estimate to the largest.
 _EFFORT_ORDER = {"low": 0, "medium": 1, "high": 2}
 
 
@@ -20,6 +22,7 @@ class SynthesisValidationError(ValueError):
     """Raised when model-created page references or redirects do not resolve safely."""
 
     def __init__(self, errors: list[str]) -> None:
+        """Initialize SynthesisValidationError with its dependencies and runtime state."""
         self.errors = errors
         super().__init__("; ".join(errors))
 
@@ -28,6 +31,8 @@ def validate_synthesis_references(
     synthesis: SiteSynthesis,
     known_page_ids: set[str],
 ) -> None:
+    """Reject page and redirect references that do not exist in the crawl."""
+    # Accumulate invalid references before raising one error for the complete synthesis.
     errors: list[str] = []
 
     for content_type in synthesis.content_types:
@@ -45,6 +50,7 @@ def validate_synthesis_references(
     ia_paths: set[str] = set()
 
     def visit_nodes(nodes) -> None:
+        """Walk nested navigation nodes and collect invalid page references."""
         for node in nodes:
             if node.path in ia_paths:
                 errors.append("information_architecture contains a duplicate path")
@@ -79,6 +85,7 @@ def validate_synthesis_references(
 
 def compute_deterministic_issues(pages: list[PageRecord]) -> list[Improvement]:
     """Find observable site issues without relying on model interpretation."""
+    # Collect observable issues independently of model-generated recommendations.
     issues: list[Improvement] = []
     titles: dict[str, list[str]] = defaultdict(list)
     content_hashes: dict[str, list[str]] = defaultdict(list)
@@ -194,7 +201,10 @@ def merge_improvements(
     model_issues: list[Improvement],
     deterministic_issues: list[Improvement],
 ) -> list[Improvement]:
+    """Merge duplicate recommendations and order them by priority."""
+    # Preserve recommendation order while indexing duplicate issue text for merging.
     merged: list[Improvement] = []
+    # Map normalized issue signatures to their position in the merged list.
     by_issue: dict[str, int] = {}
 
     for issue in (*model_issues, *deterministic_issues):
@@ -229,6 +239,8 @@ def collect_open_questions(
     model_questions: list[str],
     analyses: list[PageAnalysis],
 ) -> list[str]:
+    """Collect unresolved site details that require human follow-up."""
+    # Keep model questions and add follow-ups for low-confidence page analyses.
     questions = [question.strip() for question in model_questions if question.strip()]
     questions.extend(
         f"What is the intended purpose of page {analysis.page_id}? "
@@ -240,10 +252,12 @@ def collect_open_questions(
 
 
 def _normalize(value: str) -> str:
+    """Normalize labels and paths before duplicate and consistency checks."""
     return re.sub(r"\s+", " ", value).strip().casefold()
 
 
 def _normalized_redirect_path(value: str) -> str | None:
+    """Normalize a redirect path before checking it for conflicts."""
     try:
         parsed = urlsplit(value)
     except ValueError:

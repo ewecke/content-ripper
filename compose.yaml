@@ -1,5 +1,6 @@
 services:
   rebuild-pack:
+    # Build the local MVP image and inject secrets only from the developer's .env file.
     build: .
     env_file:
       - .env
@@ -7,8 +8,10 @@ services:
       DATA_DIR: /app/data
       FRONTEND_URL: http://localhost:8000
     ports:
+      # Bind the service to loopback so it is not exposed to the local network.
       - "127.0.0.1:8000:8000"
     volumes:
+      # Keep generated runs across container restarts without baking them into the image.
       - rebuild-pack-data:/app/data
     init: true
     restart: unless-stopped
@@ -22,4 +25,5 @@ services:
     pids_limit: 256
 
 volumes:
+  # Named storage contains only local application run data.
   rebuild-pack-data:

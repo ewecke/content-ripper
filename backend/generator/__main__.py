@@ -12,6 +12,7 @@ from backend.generator.fixture import load_fixture_inputs
 
 
 def main() -> None:
+    """Parse command-line options and run the selected local fixture generation."""
     parser = argparse.ArgumentParser(description="Generate a local fixture Rebuild Pack.")
     parser.add_argument(
         "--fixture",

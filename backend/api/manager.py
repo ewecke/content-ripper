@@ -72,6 +72,7 @@ class RunManager:
         monotonic: Callable[[], float] = time.monotonic,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        """Initialize RunManager with its dependencies and runtime state."""
         if max_concurrent < 1 or max_queued < 0 or starts_per_window < 1:
             raise ValueError("Run limits must be positive")
         self.data_dir = data_dir.resolve()
@@ -84,6 +85,7 @@ class RunManager:
         self.monotonic = monotonic
         self.clock = clock
         self._semaphore = asyncio.Semaphore(max_concurrent)
+        # Keep live runs and per-client start timestamps in process memory for this local MVP.
         self._records: dict[str, _RunRecord] = {}
         self._client_starts: dict[str, deque[float]] = {}
         self._lock = asyncio.Lock()
@@ -95,6 +97,7 @@ class RunManager:
         client_id: str,
         owner_id: str | None = None,
     ) -> RunProgress:
+        """Create a session-owned run record and schedule its pipeline task."""
         async with self._lock:
             now = self.monotonic()
             starts = self._client_starts.setdefault(client_id, deque())
@@ -140,6 +143,7 @@ class RunManager:
             return progress
 
     async def _execute(self, record: _RunRecord, request: CrawlRequest) -> None:
+        """Run the pipeline and publish progress, completion, or failure state."""
         async with self._semaphore:
             self._update(record, status="running", stage="crawl")
             try:
@@ -180,6 +184,7 @@ class RunManager:
                 )
 
     def _update(self, record: _RunRecord, **updates: Any) -> None:
+        """Apply state changes and refresh the run update timestamp."""
         warnings = list(record.progress.warnings)
         new_warnings = updates.pop("warnings", None)
         if new_warnings:
@@ -190,6 +195,7 @@ class RunManager:
         self._publish(record)
 
     def _publish(self, record: _RunRecord) -> None:
+        """Notify active event streams that the run state changed."""
         record.sequence += 1
         event = record.progress.model_dump(mode="json")
         record.history.append((record.sequence, event))
@@ -202,9 +208,11 @@ class RunManager:
             subscriber.put_nowait((record.sequence, event))
 
     def get(self, run_id: str, *, owner_id: str | None = None) -> RunProgress:
+        """Return progress for a run after checking its owner."""
         return self._require_record(run_id, owner_id=owner_id).progress
 
     def exists(self, run_id: str) -> bool:
+        """Check whether a run record is present."""
         return run_id in self._records
 
     async def events(
@@ -215,6 +223,7 @@ class RunManager:
         heartbeat_seconds: float = 15.0,
         owner_id: str | None = None,
     ) -> AsyncIterator[str]:
+        """Stream run updates until completion or client disconnection."""
         record = self._require_record(run_id, owner_id=owner_id)
         queue: asyncio.Queue[tuple[int, dict[str, Any]] | None] = asyncio.Queue(maxsize=50)
         record.subscribers.add(queue)
@@ -241,10 +250,12 @@ class RunManager:
             record.subscribers.discard(queue)
 
     def list_files(self, run_id: str, *, owner_id: str | None = None) -> list[GeneratedFile]:
+        """List generated files that belong to the requested run."""
         self._require_record(run_id, owner_id=owner_id)
         output_dir = self._output_dir(run_id)
         if not output_dir.is_dir():
             return []
+        # Return only regular files contained in the run output directory.
         files: list[GeneratedFile] = []
         for path in sorted(output_dir.rglob("*")):
             if not path.is_file() or path.is_symlink():
@@ -273,6 +284,7 @@ class RunManager:
         *,
         owner_id: str | None = None,
     ) -> tuple[Path, str]:
+        """Resolve an opaque file ID to a safe generated-file path."""
         self._require_record(run_id, owner_id=owner_id)
         relative = _decode_file_id(file_id)
         if relative not in self._require_record(run_id, owner_id=owner_id).generated_files:
@@ -287,6 +299,7 @@ class RunManager:
         return path, pure_path.name
 
     async def delete(self, run_id: str, *, owner_id: str | None = None) -> bool:
+        """Delete a run and its files after checking ownership."""
         if not _RUN_ID_PATTERN.fullmatch(run_id):
             return False
         record = self._records.get(run_id)
@@ -315,6 +328,7 @@ class RunManager:
         return True
 
     async def cleanup_expired(self) -> int:
+        """Delete expired runs and their associated data."""
         if not self.data_dir.is_dir():
             return 0
         cutoff = self.clock().astimezone(UTC) - timedelta(days=self.retention_days)
@@ -337,11 +351,14 @@ class RunManager:
         return removed
 
     async def cleanup_loop(self, interval_seconds: float = 3600.0) -> None:
+        """Periodically remove expired runs until the service shuts down."""
         while True:
             await self.cleanup_expired()
             await asyncio.sleep(interval_seconds)
 
     async def close(self) -> None:
+        """Release resources held by RunManager."""
+        # Gather live tasks before cancelling them during application shutdown.
         tasks = [record.task for record in self._records.values() if record.task]
         for task in tasks:
             if task and not task.done():
@@ -350,6 +367,7 @@ class RunManager:
             await asyncio.gather(*tasks, return_exceptions=True)
 
     def _require_record(self, run_id: str, *, owner_id: str | None = None) -> _RunRecord:
+        """Return an existing run record after enforcing optional ownership."""
         if not _RUN_ID_PATTERN.fullmatch(run_id) or run_id not in self._records:
             raise RunNotFoundError(run_id)
         record = self._records[run_id]
@@ -358,6 +376,7 @@ class RunManager:
         return record
 
     def resolve_private_export(self, run_id: str, *, owner_id: str) -> Path:
+        """Resolve the private export directory for an owned run."""
         self._require_record(run_id, owner_id=owner_id)
         private_dir = self._private_dir(run_id, owner_id=owner_id)
         export_path = private_dir / "sheets-export.json"
@@ -428,6 +447,7 @@ class RunManager:
         return spreadsheet_url
 
     def _private_dir(self, run_id: str, *, owner_id: str) -> Path:
+        """Resolve the per-session private data directory."""
         self._require_record(run_id, owner_id=owner_id)
         raw_run_dir = self._run_dir(run_id)
         if raw_run_dir.is_symlink():
@@ -479,11 +499,13 @@ class RunManager:
         return page_data["main_text"]
 
     def _run_dir(self, run_id: str) -> Path:
+        """Resolve the storage directory for a run ID."""
         if not _RUN_ID_PATTERN.fullmatch(run_id):
             raise RunStorageError("Run id is invalid")
         return self.data_dir / run_id
 
     def _output_dir(self, run_id: str) -> Path:
+        """Resolve the generated-output directory for a run."""
         run_dir = self._run_dir(run_id)
         output_dir = run_dir / "output"
         if not output_dir.resolve().is_relative_to(self.data_dir):
@@ -492,10 +514,12 @@ class RunManager:
 
 
 def _encode_file_id(relative_path: str) -> str:
+    """Encode a relative output path as an opaque API file identifier."""
     return base64.urlsafe_b64encode(relative_path.encode("utf-8")).decode("ascii").rstrip("=")
 
 
 def _decode_file_id(file_id: str) -> str:
+    """Decode and validate an opaque API file identifier."""
     if not _FILE_ID_PATTERN.fullmatch(file_id):
         raise RunStorageError("File id is invalid")
     try:
@@ -506,4 +530,5 @@ def _decode_file_id(file_id: str) -> str:
 
 
 def _format_sse(event_id: int, payload: dict[str, Any]) -> str:
+    """Format a run update as a Server-Sent Events message."""
     return f"id: {event_id}\nevent: progress\ndata: {json.dumps(payload, ensure_ascii=False)}\n\n"

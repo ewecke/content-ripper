@@ -4,6 +4,7 @@ version = "0.1.0"
 description = "Generate evidence-grounded website rebuild documentation packs."
 readme = "README.md"
 requires-python = ">=3.12"
+# Runtime libraries cover crawling, HTML extraction, API serving, and model integration.
 dependencies = [
     "beautifulsoup4>=4.12,<5",
     "defusedxml>=0.7.1,<1",
@@ -20,6 +21,7 @@ dependencies = [
 ]
 
 [dependency-groups]
+# These tools are used for local tests, linting, and formatting only.
 dev = [
     "black>=24.10,<27",
     "pytest>=9.0.3,<10",

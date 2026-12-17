@@ -34,10 +34,12 @@ SITE_KINDS = tuple(FIXTURE_HOSTS)
 
 
 def _load_json(path: Path) -> Any:
+    """Load and parse a JSON file used by the offline evaluator."""
     return json.loads(path.read_text(encoding="utf-8"))
 
 
 def _read_labels(path: Path) -> dict[str, Any]:
+    """Read expected page and crawl labels for the selected fixture site."""
     labels = _load_json(path)
     if not isinstance(labels, dict):
         raise ValueError("The labels file must contain a JSON object")
@@ -51,6 +53,7 @@ def _read_labels(path: Path) -> dict[str, Any]:
 
 
 def _read_broken_link_labels(path: Path) -> set[str]:
+    """Read the manually labeled broken-link URL set."""
     labels = _load_json(path)
     if not isinstance(labels, dict) or not isinstance(labels.get("paths"), list):
         raise ValueError("The broken-link labels file must contain a paths list")
@@ -58,6 +61,7 @@ def _read_broken_link_labels(path: Path) -> set[str]:
 
 
 def _parse_runs(values: Sequence[str]) -> dict[str, Path]:
+    """Parse run arguments and map each site label to its data directory."""
     runs: dict[str, Path] = {}
     for value in values:
         kind, separator, raw_path = value.partition("=")
@@ -70,6 +74,7 @@ def _parse_runs(values: Sequence[str]) -> dict[str, Path]:
 
 
 async def _crawl_local_fixture(kind: str, data_dir: Path) -> tuple[list[PageRecord], list[str]]:
+    """Run the crawler against a local fixture server and collect its pages."""
     site = FixtureSite(kind)
     request = CrawlRequest(
         url=f"https://{site.hostname}/",
@@ -91,12 +96,16 @@ async def _crawl_local_fixture(kind: str, data_dir: Path) -> tuple[list[PageReco
 
 
 async def _check_compliance(data_dir: Path) -> dict[str, Any]:
+    """Measure robots and request-rate behavior on the local fixture."""
+    # Record each compliance assertion separately so the report exposes failed controls.
     checks: dict[str, bool] = {}
 
     async def fake_sleep(seconds: float) -> None:
+        """Yield without real delay so fixture rate-limit checks remain deterministic."""
         now[0] += seconds
         sleeps.append(seconds)
 
+    # Replace real time with mutable fixture state so rate checks remain deterministic.
     now = [0.0]
     sleeps: list[float] = []
     limiter = DomainRateLimiter(clock=lambda: now[0], sleeper=fake_sleep)
@@ -148,6 +157,7 @@ def _metric(
     status: str | None = None,
     reason: str | None = None,
 ) -> dict[str, Any]:
+    """Build a metric result with a value, target, and evaluation status."""
     return {
         "value": value,
         "target": target,
@@ -162,9 +172,11 @@ def _evaluate_run(
     labels: list[dict[str, Any]],
     expected_broken_paths: set[str],
 ) -> dict[str, Any]:
+    """Score a completed model-backed run against its labeled site data."""
     pages_dir = run_dir / "pages"
     analyses_dir = run_dir / "analyses"
     output_dir = run_dir / "output"
+    # Index valid page records by URL path so labels and generated output can be compared.
     page_records: dict[str, PageRecord] = {}
     for path in pages_dir.glob("*.json") if pages_dir.is_dir() else ():
         try:
@@ -173,6 +185,7 @@ def _evaluate_run(
             continue
         page_records[urlsplit(page.url).path or "/"] = page
 
+    # Keep only analyses that satisfy the same Pydantic contract used by the application.
     valid_analyses: dict[str, PageAnalysis] = {}
     analysis_files = list(analyses_dir.glob("*.json")) if analyses_dir.is_dir() else []
     valid_count = 0
@@ -188,8 +201,10 @@ def _evaluate_run(
         if page:
             valid_analyses[urlsplit(page.url).path or "/"] = analysis
 
+    # Compare manual expectations with paths from valid page records and analyses.
     expected_paths = {item["path"] for item in labels}
     found_paths = expected_paths & page_records.keys()
+    # Score page types only where a manual label and valid model analysis both exist.
     type_samples = [
         item for item in labels if item["path"] in valid_analyses and "page_type" in item
     ]
@@ -212,6 +227,7 @@ def _evaluate_run(
             record = page_records[path]
             broken_found += any(urlsplit(link).path == expected for link in record.links.broken)
 
+    # Load the saved pipeline report when available for timing and cost metrics.
     report = {}
     report_path = run_dir / "run-report.json"
     if report_path.is_file():
@@ -231,11 +247,13 @@ def _evaluate_run(
     pack_status: bool | None = None
     if output_dir.is_dir():
         try:
+            # Build a path-to-content view for deterministic pack validation.
             files = {
                 path.relative_to(output_dir).as_posix(): path.read_text(encoding="utf-8")
                 for path in output_dir.rglob("*")
                 if path.is_file() and not path.is_symlink()
             }
+            # Require one page document for each generated page path in the pack.
             expected_page_files = {
                 path for path in files if path.startswith("pages/") and path.endswith(".md")
             }
@@ -349,6 +367,7 @@ def _evaluate_run(
 
 
 def _evaluate_reviews(path: Path | None) -> dict[str, Any]:
+    """Calculate reviewer scores when a valid review CSV is supplied."""
     if path is None or not path.is_file():
         return _metric(None, "average >= 4.0 from 3 reviewers", reason="Provide a reviewer CSV.")
     with path.open(newline="", encoding="utf-8") as stream:
@@ -380,6 +399,7 @@ def _evaluate_reviews(path: Path | None) -> dict[str, Any]:
 
 
 def _evaluate_pack_fixture(data_dir: Path) -> dict[str, Any]:
+    """Check the generated pack against its deterministic fixture contract."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     result = RebuildPackGenerator(data_dir=data_dir).generate(
         pages,
@@ -402,11 +422,13 @@ async def evaluate(
     runs: dict[str, Path] | None = None,
     reviews_path: Path | None = None,
 ) -> dict[str, Any]:
+    """Run fixture checks and any supplied model-backed evaluations, then build the report."""
     labels = _read_labels(labels_path)
     expected_broken_paths = _read_broken_link_labels(broken_link_labels_path)
     runs = runs or {}
     with tempfile.TemporaryDirectory(prefix="rebuild-pack-eval-") as temporary:
         data_dir = Path(temporary)
+        # Store separate metric summaries for each local fixture site.
         fixture_results: dict[str, Any] = {}
         for kind in SITE_KINDS:
             started = time.monotonic()
@@ -415,6 +437,7 @@ async def evaluate(
             expected_paths = {item["path"] for item in labels[kind]}
             found_paths = {urlsplit(page.url).path or "/" for page in pages}
             expected_broken = expected_broken_paths
+            # Restrict broken-link scoring to pages that have manual path labels.
             labeled_pages = [
                 page for page in pages if (urlsplit(page.url).path or "/") in expected_paths
             ]
@@ -424,6 +447,7 @@ async def evaluate(
                 for page in labeled_pages
                 for link in page.links.broken
             )
+            # Each fixture result compares observed pages and broken links with manual labels.
             fixture_results[kind] = {
                 "crawl_coverage_percent": round(
                     len(expected_paths & found_paths) / max(1, len(expected_paths)) * 100, 2
@@ -439,10 +463,12 @@ async def evaluate(
         with tempfile.TemporaryDirectory(prefix="rebuild-pack-pack-check-") as pack_tmp:
             pack_fixture = _evaluate_pack_fixture(Path(pack_tmp))
 
+        # Score only completed runs explicitly supplied by the evaluator caller.
         per_run = {
             kind: _evaluate_run(kind, run_dir, labels[kind], expected_broken_paths)
             for kind, run_dir in runs.items()
         }
+        # Keep report sections separate so fixture checks cannot be mistaken for model metrics.
         results = {
             "generated_at": datetime.now(UTC).isoformat(),
             "evaluation_scope": (
@@ -463,6 +489,7 @@ async def evaluate(
 
 
 def main() -> None:
+    """Parse command-line options and run the selected local fixture generation."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--labels", type=Path, default=LABELS_PATH)
     parser.add_argument("--broken-link-labels", type=Path, default=BROKEN_LINK_LABELS_PATH)

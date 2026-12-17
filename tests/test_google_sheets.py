@@ -25,6 +25,7 @@ MOCK_SPREADSHEET_URL = "https://docs.google.com/spreadsheets/d/mock-spreadsheet-
 
 
 def sample_payload() -> dict:
+    """Build a representative Google Sheets export payload for tests."""
     return {
         "site_name": "Synthetic Sample",
         "source_url": "https://example.test/",
@@ -52,15 +53,18 @@ def sample_payload() -> dict:
 
 
 def run(coroutine):
+    """Run an awaitable to completion for a synchronous test assertion."""
     return asyncio.run(coroutine)
 
 
 def test_google_export_writes_structured_tabs_and_chunked_source_text() -> None:
+    """Test google export writes structured tabs and chunked source text."""
     calls: list[httpx.Request] = []
     source_text = "Welcome to the synthetic site.\n\nSecond paragraph."
     loaded_page_ids: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         calls.append(request)
         if request.method == "POST" and request.url.path.endswith("/spreadsheets"):
             return httpx.Response(200, json=CREATE_RESPONSE)
@@ -71,6 +75,7 @@ def test_google_export_writes_structured_tabs_and_chunked_source_text() -> None:
         return httpx.Response(404)
 
     async def load_page_text(page_id: str) -> str:
+        """Return fixture text for the requested page during export."""
         loaded_page_ids.append(page_id)
         return source_text
 
@@ -101,9 +106,11 @@ def test_google_export_writes_structured_tabs_and_chunked_source_text() -> None:
 
 
 def test_google_export_deletes_partial_spreadsheet_after_api_failure() -> None:
+    """Test google export deletes partial spreadsheet after api failure."""
     methods: list[str] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         methods.append(request.method)
         if request.method == "POST" and request.url.path.endswith("/spreadsheets"):
             return httpx.Response(200, json=CREATE_RESPONSE)
@@ -114,6 +121,7 @@ def test_google_export_deletes_partial_spreadsheet_after_api_failure() -> None:
         return httpx.Response(404)
 
     async def load_page_text(_page_id: str) -> str:
+        """Return fixture text for the requested page during export."""
         return "Synthetic source text."
 
     with pytest.raises(GoogleSheetsExportError) as error:
@@ -131,7 +139,9 @@ def test_google_export_deletes_partial_spreadsheet_after_api_failure() -> None:
 
 
 def test_google_export_reports_when_partial_spreadsheet_cannot_be_deleted() -> None:
+    """Test google export reports when partial spreadsheet cannot be deleted."""
     def handler(request: httpx.Request) -> httpx.Response:
+        """Return a controlled HTTP response for the mocked API request."""
         if request.method == "POST" and request.url.path.endswith("/spreadsheets"):
             return httpx.Response(200, json=CREATE_RESPONSE)
         if request.method == "DELETE":
@@ -141,6 +151,7 @@ def test_google_export_reports_when_partial_spreadsheet_cannot_be_deleted() -> N
         return httpx.Response(404)
 
     async def load_page_text(_page_id: str) -> str:
+        """Return fixture text for the requested page during export."""
         return "Synthetic source text."
 
     with pytest.raises(GoogleSheetsExportError) as error:
@@ -157,6 +168,7 @@ def test_google_export_reports_when_partial_spreadsheet_cannot_be_deleted() -> N
 
 
 def test_source_text_chunks_preserve_all_characters_and_stay_below_sheet_limit() -> None:
+    """Test source text chunks preserve all characters and stay below sheet limit."""
     source_text = "First paragraph.\n\n" + ("x" * 40_010) + "\n\nLast paragraph."
     chunks = list(_split_source_text(source_text))
 

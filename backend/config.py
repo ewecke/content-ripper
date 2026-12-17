@@ -88,6 +88,7 @@ def get_settings() -> Settings:
 
 
 def _parse_blocked_domains(value: str) -> tuple[str, ...]:
+    """Parse configured blocked domains into normalized hostnames."""
     domains: set[str] = set()
     for raw_domain in value.split(","):
         domain = raw_domain.strip().rstrip(".")
@@ -112,6 +113,7 @@ def _parse_blocked_domains(value: str) -> tuple[str, ...]:
 
 
 def _validate_app_url(value: str, setting_name: str, *, expected_path: str) -> None:
+    """Validate that a configured service URL uses an allowed origin."""
     try:
         parts = urlsplit(value)
         hostname = parts.hostname

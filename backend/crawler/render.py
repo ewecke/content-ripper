@@ -21,12 +21,14 @@ class PlaywrightRenderer:
     """Render fetched HTML, never letting Chromium make an uncontrolled request."""
 
     def __init__(self, *, timeout_ms: int = 15_000, max_resources: int = 20) -> None:
+        """Initialize PlaywrightRenderer with its dependencies and runtime state."""
         self.timeout_ms = timeout_ms
         self.max_resources = max_resources
         self._playwright = None
         self._browser: Browser | None = None
 
     async def _get_browser(self) -> Browser:
+        """Start or reuse the isolated Playwright browser instance."""
         if self._browser is None:
             self._playwright = await async_playwright().start()
             self._browser = await self._playwright.chromium.launch(headless=True)
@@ -38,6 +40,7 @@ class PlaywrightRenderer:
         base_url: str,
         resource_loader: ResourceLoader,
     ) -> str:
+        """Render a page with the optional browser renderer and return its page record."""
         browser = await self._get_browser()
         base_host = urlsplit(base_url).hostname or ""
         context = await browser.new_context(
@@ -64,6 +67,7 @@ class PlaywrightRenderer:
         document_html = str(soup)
 
         async def intercept(route: Route) -> None:
+            """Allow only approved resources through the rendered-page network route."""
             nonlocal resource_count
             request = route.request
             request_url = request.url
@@ -97,6 +101,7 @@ class PlaywrightRenderer:
 
             try:
                 result = await resource_loader(request_url, request.method)
+                # Retain only response headers needed to interpret the rendered HTML safely.
                 safe_headers = {
                     key: value
                     for key, value in result.headers.items()
@@ -132,6 +137,7 @@ class PlaywrightRenderer:
             await context.close()
 
     async def close(self) -> None:
+        """Release resources held by PlaywrightRenderer."""
         if self._browser is not None:
             await self._browser.close()
             self._browser = None

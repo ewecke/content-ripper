@@ -11,6 +11,7 @@ from backend.config import DEFAULT_OPENAI_MODEL, get_settings
 def test_settings_use_openai_and_default_model(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Test settings use openai and default model."""
     monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-value")
     monkeypatch.delenv("OPENAI_MODEL", raising=False)
@@ -30,6 +31,7 @@ def test_settings_use_openai_and_default_model(
 def test_settings_accept_custom_environment_values(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Test settings accept custom environment values."""
     monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("OPENAI_API_KEY", "test-key-value")
     monkeypatch.setenv("OPENAI_MODEL", "gpt-6-luna")
@@ -49,6 +51,7 @@ def test_settings_accept_custom_environment_values(
 def test_settings_reject_invalid_page_defaults(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path, value: str
 ) -> None:
+    """Test settings reject invalid page defaults."""
     monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("BLOCKED_DOMAINS", "")
     monkeypatch.setenv("MAX_PAGES_DEFAULT", value)
@@ -60,6 +63,7 @@ def test_settings_reject_invalid_page_defaults(
 def test_crawl_request_uses_configured_page_default(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
+    """Test crawl request uses configured page default."""
     monkeypatch.setattr(app_config, "PROJECT_ROOT", tmp_path)
     monkeypatch.setenv("MAX_PAGES_DEFAULT", "25")
     monkeypatch.setenv("BLOCKED_DOMAINS", "")

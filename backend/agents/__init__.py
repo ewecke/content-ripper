@@ -12,6 +12,7 @@ from backend.agents.synthesizer import (
     SynthesisResult,
 )
 
+# Keep the package's supported analyzer and synthesizer symbols explicit for imports.
 __all__ = [
     "AnalysisAuthorizationError",
     "AnalysisConfigurationError",

@@ -28,6 +28,7 @@ class RunProgress(BaseModel):
     pages_total: int
     pages_crawled: int
     pages_analyzed: int
+    # Warnings and recommendations accumulate as the run moves through the pipeline.
     warnings: list[str]
     error_code: str | None
     error_message: str | None

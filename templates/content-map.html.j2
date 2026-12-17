@@ -5,7 +5,9 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="color-scheme" content="light">
     <title>Content map — {{ site_name }}</title>
+    {# Keep styles inline so the generated map works as a self-contained HTML file. #}
     <style>
+      {# Theme tokens and base document defaults. #}
       :root {
         color-scheme: light;
         --paper: #f4f5f0;
@@ -43,6 +45,7 @@
       ::selection { background: #cce6d8; color: #173d2c; }
       :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
 
+      {# Site header and navigation tree layout. #}
       .topbar {
         display: flex;
         align-items: center;
@@ -133,6 +136,7 @@
       .type-name { color: var(--muted); font-size: 0.69rem; white-space: nowrap; }
       .tree-empty { padding: 12px 5px; color: var(--muted); font-size: 0.84rem; line-height: 1.5; }
 
+      {# Selected-page details, evidence fields, and error states. #}
       .detail { min-width: 0; padding: 34px clamp(22px, 5vw, 72px) 64px; }
       .detail-inner { width: min(100%, 900px); margin: 0 auto; }
       .empty-state { padding: 48px 0; color: var(--muted); }
@@ -163,6 +167,7 @@
       .error-state button { min-height: 38px; margin-top: 8px; padding: 7px 12px; color: #fff; background: var(--accent-strong); border: 0; border-radius: 5px; cursor: pointer; }
       .error-state button:hover { background: #0d422e; }
 
+      {# Stack the navigation above page details on tablet and phone widths. #}
       @media (max-width: 760px) {
         .topbar { align-items: flex-start; padding: 15px 18px; }
         .topbar a { padding-top: 3px; font-size: 0.82rem; }
@@ -192,6 +197,7 @@
     </style>
   </head>
   <body>
+    {# Keep the page hierarchy separate from the selected-page detail view. #}
     <header class="topbar">
       <div class="brand">
         <h1>Content map · {{ site_name }}</h1>
@@ -220,11 +226,13 @@
       </section>
     </main>
 
+    {# Embedded data is serialized safely by the generator and rendered as text by the script. #}
     <script type="application/json" id="site-data">{{ embedded_json | safe }}</script>
     <script>
       (() => {
         "use strict";
 
+        {# Limit labels and classes to the page types declared by the analysis contract. #}
         const typeNames = {
           home: "Home", listing: "Listing", detail: "Detail", article: "Article",
           form: "Form", contact: "Contact", login: "Login", legal: "Legal", other: "Other"
@@ -239,6 +247,7 @@
         let pageButtons = [];
         let sourceTextRequest = 0;
 
+        {# Create a node and assign source-derived values through textContent. #}
         function element(tag, className, text) {
           const node = document.createElement(tag);
           if (className) node.className = className;
@@ -246,10 +255,12 @@
           return node;
         }
 
+        {# Use the neutral style when a page type is missing or unknown. #}
         function safeType(value) {
           return typeClasses.has(value) ? value : "other";
         }
 
+        {# Render a navigation branch recursively, including pages and nested sections. #}
         function renderSection(node, depth) {
           const item = element("li", "tree-section");
           const disclosure = document.createElement("details");
@@ -273,6 +284,7 @@
           return item;
         }
 
+        {# Render a page row and retain its button for selection and search updates. #}
         function renderPage(page) {
           const item = element("li", "tree-page");
           const button = element("button", "tree-page-button");
@@ -293,6 +305,7 @@
           return item;
         }
 
+        {# Append a detail section using text nodes for all page-derived values. #}
         function appendDetailSection(parent, title, content) {
           const section = element("section", "detail-section");
           section.append(element("h3", "", title));
@@ -306,6 +319,7 @@
           parent.append(section);
         }
 
+        {# Replace the detail panel with one page's analysis and source metadata. #}
         function selectPage(pageId) {
           const page = siteData.pages.find((item) => item.page_id === pageId);
           if (!page) return;
@@ -395,6 +409,7 @@
           detail.focus({ preventScroll: true });
         }
 
+        {# Request complete extracted text from the parent app and guard against stale replies. #}
         function appendPageTextField(parent, page) {
           parent.append(element("dt", "", "Extracted page text"));
           const value = element("dd", "source-excerpt", "Loading extracted text…");
@@ -407,6 +422,7 @@
               value.textContent = "Open this map from the results page to load the complete extracted text.";
             }
           }, 12000);
+          {# Accept only a matching response message from the embedding app window. #}
           function receivePageText(event) {
             if (event.source !== window.parent) return;
             const response = event.data;
@@ -432,12 +448,14 @@
           );
         }
 
+        {# Add a metadata field only when it contains a useful value. #}
         function appendSourceField(parent, label, value, valueClass = "") {
           if (value === null || value === undefined || value === "") return;
           parent.append(element("dt", "", label));
           parent.append(element("dd", valueClass, value));
         }
 
+        {# Filter page buttons by title, path, ID, and page type. #}
         function applySearch() {
           const query = search.value.trim().toLocaleLowerCase();
           let visible = 0;
@@ -452,6 +470,7 @@
           if (selectedPageId && !siteData.pages.some((item) => item.page_id === selectedPageId)) selectedPageId = null;
         }
 
+        {# Replace the detail panel with a retry state when embedded page data is invalid. #}
         function showError() {
           detail.replaceChildren();
           const state = element("div", "error-state");
@@ -465,6 +484,7 @@
           treeStatus.textContent = "Unable to load page data";
         }
 
+        {# Validate embedded data, build the page tree, and select its first page. #}
         function initialize() {
           try {
             const dataElement = document.getElementById("site-data");

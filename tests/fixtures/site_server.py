@@ -25,6 +25,7 @@ class FixtureSite:
         robots_status: int = 200,
         sitemap_status: int = 200,
     ) -> None:
+        """Initialize FixtureSite with its fixture data."""
         if kind not in FIXTURE_HOSTS:
             raise ValueError("Unknown fixture site")
         self.kind = kind
@@ -36,9 +37,11 @@ class FixtureSite:
         self.sitemap_status = sitemap_status
 
     def transport(self) -> httpx.MockTransport:
+        """Create a MockTransport that serves this fixture site's local responses."""
         return httpx.MockTransport(self.handle)
 
     async def handle(self, request: httpx.Request) -> httpx.Response:
+        """Route a mock HTTP request to the matching fixture response."""
         host = request.url.host
         method = request.method.upper()
         path = request.url.path or "/"
@@ -117,6 +120,7 @@ class FixtureSite:
         content_type: str,
         method: str,
     ) -> httpx.Response:
+        """Construct an HTTP response with the selected fixture body and status."""
         content = b"" if method == "HEAD" else body.encode("utf-8")
         return httpx.Response(
             status_code,
@@ -133,10 +137,12 @@ class FixtureRenderer:
     """Deterministic renderer test double for the JS-heavy local snapshot."""
 
     def __init__(self) -> None:
+        """Initialize FixtureRenderer with its fixture data."""
         self.rendered_urls: list[str] = []
         self.closed = False
 
     async def render(self, html: str, base_url: str, resource_loader) -> str:
+        """Return fixture HTML without opening an external browser."""
         self.rendered_urls.append(base_url)
         rendered = (
             '<main id="app"><h1>Rendered JavaScript fixture</h1>'
@@ -146,10 +152,12 @@ class FixtureRenderer:
         return html.replace('<main id="app"></main>', rendered)
 
     async def close(self) -> None:
+        """Close the fixture renderer without external resource cleanup."""
         self.closed = True
 
 
 async def fixture_resolver(hostname: str, _port: int) -> tuple[str, ...]:
+    """Resolve fixture hostnames to the public test address used by the local crawler."""
     if hostname in FIXTURE_HOSTS.values():
         return ("93.184.216.34",)
     if hostname == "bad.fixture.test":

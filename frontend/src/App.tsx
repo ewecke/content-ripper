@@ -12,6 +12,7 @@ import {
 } from "./api";
 import type { GeneratedFile, Improvement, Priority, RunProgress, RunStage } from "./types";
 
+// Keep progress labels in the same order as the backend pipeline stages.
 const stages: { id: RunStage; label: string; detail: string }[] = [
   { id: "crawl", label: "Crawl", detail: "Reading pages allowed by robots.txt" },
   { id: "analyze", label: "Analyze", detail: "Checking each page against its source" },
@@ -19,6 +20,7 @@ const stages: { id: RunStage; label: string; detail: string }[] = [
   { id: "build", label: "Build", detail: "Writing the individual Rebuild Pack files" },
 ];
 
+// These options drive the recommendation filter shown after a run completes.
 const priorityOptions: { value: "all" | Priority; label: string }[] = [
   { value: "all", label: "All priorities" },
   { value: "high", label: "High" },
@@ -26,6 +28,7 @@ const priorityOptions: { value: "all" | Priority; label: string }[] = [
   { value: "low", label: "Low" },
 ];
 
+/** Coordinate the crawl form, live progress, generated files, and export actions. */
 function App() {
   const [url, setUrl] = useState("");
   const [maxPages, setMaxPages] = useState(50);
@@ -45,6 +48,7 @@ function App() {
   const loadedResultsFor = useRef<string | null>(null);
   const mapFrameRef = useRef<HTMLIFrameElement | null>(null);
 
+  /** Refresh run progress and load its output list once it completes. */
   const loadSnapshot = useCallback(async (runId: string) => {
     try {
       const snapshot = await getRun(runId);
@@ -60,11 +64,13 @@ function App() {
     }
   }, []);
 
+  // Subscribe to server events and retain polling as a recovery path for dropped streams.
   useEffect(() => {
     if (!run || run.status === "completed" || run.status === "failed" || run.status === "cancelled") {
       return;
     }
     const source = new EventSource(`/runs/${encodeURIComponent(run.run_id)}/events`);
+    /** Apply a progress event and stop listening after the run reaches a terminal state. */
     const handleProgress = (event: MessageEvent<string>) => {
       try {
         const next = JSON.parse(event.data) as RunProgress;
@@ -88,7 +94,9 @@ function App() {
     };
   }, [run?.run_id, run?.status, loadSnapshot]);
 
+  // The sandboxed content map can request only page text from the current completed run.
   useEffect(() => {
+    /** Validate a content-map message before returning the requested page text. */
     function handleMapMessage(event: MessageEvent<unknown>) {
       const target = mapFrameRef.current?.contentWindow;
       // The sandbox gives the map an opaque origin; accept messages only from this iframe.
@@ -133,6 +141,7 @@ function App() {
     return () => window.removeEventListener("message", handleMapMessage);
   }, [run?.run_id, run?.status]);
 
+  // Restore the run context and show a result message after Google's OAuth redirect.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const exportStatus = params.get("google_export");
@@ -184,11 +193,13 @@ function App() {
     }
   }, [loadSnapshot]);
 
+  // Filter the server recommendations locally without changing the run result.
   const filteredImprovements = useMemo(() => {
     const items = run?.improvements ?? [];
     return priorityFilter === "all" ? items : items.filter((item) => item.priority === priorityFilter);
   }, [priorityFilter, run?.improvements]);
 
+  /** Validate the form state and start a new authorized crawl. */
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!authorized || submitting) return;
@@ -217,6 +228,7 @@ function App() {
     }
   }
 
+  /** Clear the completed result so the user can submit another site. */
   function startAnotherRun() {
     setRun(null);
     setFiles([]);
@@ -230,6 +242,7 @@ function App() {
 
   const mapFile = files.find((file) => file.path === "content-map.html");
 
+  /** Download the completed pack and release the temporary browser object URL. */
   async function handleArchiveDownload() {
     if (!run || archiveLoading) return;
     setArchiveLoading(true);
@@ -251,6 +264,7 @@ function App() {
     }
   }
 
+  /** Save the run context before redirecting the user to Google OAuth. */
   function beginSheetsExport() {
     if (!run || sheetsLoading) return;
     setSheetsUrl(null);
@@ -529,6 +543,7 @@ function App() {
   );
 }
 
+/** Show the current pipeline stage, page count, and completed stages. */
 function ProgressView({ run }: { run: RunProgress }) {
   const currentIndex = run.stage ? stages.findIndex((stage) => stage.id === run.stage) : 0;
   const pageLabel =
@@ -565,7 +580,9 @@ function ProgressView({ run }: { run: RunProgress }) {
   );
 }
 
+/** Map stable backend failure codes to recovery guidance for the user. */
 function RunFailureView({ run }: { run: RunProgress }) {
+  // Keep copy keyed by stable error codes so backend messages need not expose internals.
   const copy: Record<string, { title: string; recovery: string }> = {
     blocked_by_robots: { title: "The site does not allow this crawl.", recovery: "The crawler stopped because robots.txt blocks access. Ask the site owner to review its crawl policy." },
     unreachable: { title: "The site could not be reached.", recovery: "Check that the URL is correct and that the site is publicly available, then try again." },
@@ -587,6 +604,7 @@ function RunFailureView({ run }: { run: RunProgress }) {
   );
 }
 
+/** Render recommendations and let the user filter them by priority. */
 function ImprovementsSection({
   improvements,
   selectedFilter,
@@ -633,6 +651,7 @@ function ImprovementsSection({
   );
 }
 
+/** Present non-fatal crawl and analysis notes in a collapsible list. */
 function WarningList({ warnings }: { warnings: string[] }) {
   return (
     <details className="warning-list">
@@ -642,6 +661,7 @@ function WarningList({ warnings }: { warnings: string[] }) {
   );
 }
 
+/** Render a dismissible error message for a form or result action. */
 function InlineError({ message, onDismiss }: { message: string; onDismiss: () => void }) {
   return (
     <div className="inline-error" role="alert">
@@ -651,6 +671,7 @@ function InlineError({ message, onDismiss }: { message: string; onDismiss: () =>
   );
 }
 
+/** Turn API and runtime exceptions into a message suitable for the interface. */
 function errorMessage(error: unknown): string {
   if (!(error instanceof ApiError)) return error instanceof Error ? error.message : "The request could not be submitted.";
   if (error.status === 429) return "Too many analyses were started recently. Wait a minute and try again.";
@@ -658,36 +679,44 @@ function errorMessage(error: unknown): string {
   return error.message;
 }
 
+/** Format a byte count using units that fit the generated-file list. */
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+/** Render the forward arrow used by the crawl submission action. */
 function ArrowIcon() {
   return <svg className="arrow-icon" viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M3.5 10h12m-5-5 5 5-5 5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
+/** Render the check mark used for completed progress stages. */
 function CheckIcon() {
   return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m3.3 8.2 2.8 2.7 6.5-6.2" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
+/** Render the document glyph used beside generated files. */
 function FileIcon() {
   return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="M5 2.75h6.3L16 7.4v9.85H5V2.75Z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" /><path d="M11 3v4.5h4.5M7.5 11h6M7.5 13.7h6" stroke="currentColor" strokeWidth="1.35" strokeLinecap="round" /></svg>;
 }
 
+/** Render the download glyph used by archive and file links. */
 function DownloadIcon() {
   return <svg viewBox="0 0 18 18" fill="none" aria-hidden="true"><path d="M9 2.75v8.1m-3-3 3 3 3-3M3.5 12.25v2.5h11v-2.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" /></svg>;
 }
 
+/** Render the information glyph used beside explanatory copy. */
 function InfoIcon() {
   return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><circle cx="10" cy="10" r="7.25" stroke="currentColor" strokeWidth="1.5" /><path d="M10 9v4m0-6.5h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
 }
 
+/** Render the alert glyph used for failed runs. */
 function AlertIcon() {
   return <svg viewBox="0 0 20 20" fill="none" aria-hidden="true"><path d="m10 2.75 7.2 13H2.8l7.2-13Z" stroke="currentColor" strokeWidth="1.45" strokeLinejoin="round" /><path d="M10 7v4m0 2.5h.01" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
 }
 
+/** Render the close glyph used by dismissible messages. */
 function CloseIcon() {
   return <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="m4 4 8 8m0-8-8 8" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" /></svg>;
 }

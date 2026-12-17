@@ -73,6 +73,7 @@ def create_app(
     resolver: Resolver = resolve_host,
     frontend_dist: Path | None = None,
 ) -> FastAPI:
+    """Configure the FastAPI service, middleware, lifecycle hooks, and API routes."""
     configured = settings or get_settings()
     run_manager = manager or RunManager(
         data_dir=configured.data_dir,
@@ -81,6 +82,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        """Start background cleanup tasks and close service resources during shutdown."""
         cleanup_task = asyncio.create_task(run_manager.cleanup_loop())
         try:
             yield
@@ -95,10 +97,12 @@ def create_app(
         lifespan=lifespan,
     )
     application.state.run_manager = run_manager
+    # These maps scope OAuth state, saved results, and one active export to an owner/run pair.
     application.state.google_oauth_attempts = {}
     application.state.google_export_results = {}
     application.state.google_export_run_locks = {}
 
+    # Restrict cross-origin calls to the configured local frontend development origins.
     origins = [
         origin.strip()
         for origin in os.getenv(
@@ -116,6 +120,7 @@ def create_app(
 
     @application.middleware("http")
     async def add_security_headers(request: Request, call_next) -> Response:
+        """Add the service security headers to each HTTP response."""
         if request.url.path == "/oauth/google/callback":
             callback_query = request.scope.get("query_string", b"")
             if len(callback_query) > 8192:
@@ -168,6 +173,8 @@ def create_app(
         _request: Request,
         exc: RequestValidationError,
     ) -> Response:
+        """Return a bounded validation error without echoing unsafe input."""
+        # Return only bounded field locations and messages; never echo submitted values.
         details = [
             {
                 "loc": error.get("loc", []),
@@ -184,10 +191,12 @@ def create_app(
 
     @application.get("/health")
     async def health() -> dict[str, str]:
+        """Report that the local API process is responding."""
         return {"status": "ok"}
 
     @application.post("/runs", response_model=RunAccepted, status_code=202)
     async def create_run(payload: CrawlRequest, request: Request) -> RunAccepted:
+        """Validate and enqueue a new crawl for the current browser session."""
         try:
             await validate_url(
                 payload.url,
@@ -214,6 +223,7 @@ def create_app(
 
     @application.get("/runs/{run_id}", response_model=RunProgress)
     async def get_run(run_id: str, request: Request) -> RunProgress:
+        """Return progress for a run owned by the current browser session."""
         try:
             return run_manager.get(run_id, owner_id=request.state.owner_id)
         except RunNotFoundError as exc:
@@ -226,6 +236,7 @@ def create_app(
         last_event_id: str | None = Header(default=None, alias="Last-Event-ID"),
         after: int | None = Query(default=None, ge=0),
     ) -> StreamingResponse:
+        """Stream progress events for a run owned by the current session."""
         try:
             run_manager.get(run_id, owner_id=request.state.owner_id)
         except RunNotFoundError as exc:
@@ -250,6 +261,7 @@ def create_app(
 
     @application.get("/runs/{run_id}/files", response_model=list[GeneratedFile])
     async def list_run_files(run_id: str, request: Request) -> list[GeneratedFile]:
+        """List generated files for an owned run."""
         try:
             return run_manager.list_files(run_id, owner_id=request.state.owner_id)
         except RunNotFoundError as exc:
@@ -259,6 +271,7 @@ def create_app(
 
     @application.get("/runs/{run_id}/pages/{page_id}/text")
     async def get_page_text(run_id: str, page_id: str, request: Request) -> Response:
+        """Return extracted text for a page in an owned run."""
         try:
             text = await asyncio.to_thread(
                 run_manager.get_page_text,
@@ -284,6 +297,7 @@ def create_app(
         request: Request,
         inline: bool = Query(default=False),
     ) -> Response:
+        """Serve one generated file after validating run and file ownership."""
         try:
             path, filename = run_manager.resolve_file(
                 run_id,
@@ -296,6 +310,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="File not found") from exc
         media_type = mimetypes.guess_type(filename)[0] or "application/octet-stream"
         disposition = "inline" if inline else "attachment"
+        # Keep download headers explicit so browsers receive a safe filename and media type.
         headers = {
             "Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(filename)}",
             "X-Content-Type-Options": "nosniff",
@@ -320,6 +335,7 @@ def create_app(
 
     @application.get("/runs/{run_id}/archive")
     async def download_archive(run_id: str, request: Request) -> StreamingResponse:
+        """Build a ZIP download from the files in an owned completed run."""
         owner_id = request.state.owner_id
         try:
             progress = run_manager.get(run_id, owner_id=owner_id)
@@ -352,6 +368,7 @@ def create_app(
             raise HTTPException(status_code=404, detail="Pack file not found") from exc
 
         async def archive_stream() -> AsyncIterator[bytes]:
+            """Yield ZIP archive bytes incrementally to the HTTP client."""
             try:
                 while chunk := archive.read(64 * 1024):
                     yield chunk
@@ -371,6 +388,7 @@ def create_app(
 
     @application.get("/runs/{run_id}/exports/google-sheets")
     async def start_google_export(run_id: str, request: Request) -> RedirectResponse:
+        """Begin Google OAuth before creating a private spreadsheet for this run."""
         try:
             progress = run_manager.get(run_id, owner_id=request.state.owner_id)
             if progress.status != "completed":
@@ -426,6 +444,7 @@ def create_app(
             + "?"
             + urlencode(
                 {
+                    # PKCE binds the authorization response to the verifier stored for this attempt.
                     "client_id": configured.google_oauth_client_id,
                     "redirect_uri": configured.google_redirect_uri,
                     "response_type": "code",
@@ -446,6 +465,7 @@ def create_app(
 
     @application.get("/oauth/google/callback")
     async def google_oauth_callback(request: Request) -> RedirectResponse:
+        """Validate the OAuth callback, exchange its code, and write the spreadsheet."""
         owner_id = request.state.owner_id
         try:
             query = parse_qs(
@@ -476,6 +496,7 @@ def create_app(
             async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
                 token_response = await client.post(
                     _GOOGLE_TOKEN_URL,
+                    # Exchange the one-time authorization code without exposing the secret in a URL.
                     data={
                         "code": code,
                         "client_id": configured.google_oauth_client_id,
@@ -494,6 +515,7 @@ def create_app(
             export_payload = json.loads(await asyncio.to_thread(export_path.read_text, "utf-8"))
 
             async def page_text_loader(page_id: str) -> str:
+                """Load the complete extracted text for a page during Sheets export."""
                 return await asyncio.to_thread(
                     run_manager.get_page_text,
                     attempt.run_id,
@@ -527,6 +549,7 @@ def create_app(
 
     @application.get("/oauth/google/result")
     async def google_export_result(request: Request) -> dict[str, str | None]:
+        """Return the saved Google spreadsheet result for the current session."""
         result = application.state.google_export_results.pop(request.state.owner_id, None)
         if result is None:
             raise HTTPException(status_code=404, detail="No Google export result is available.")
@@ -534,6 +557,7 @@ def create_app(
 
     @application.delete("/runs/{run_id}", status_code=204)
     async def delete_run(run_id: str, request: Request) -> Response:
+        """Delete a run owned by the current session."""
         if not _RUN_ID_PATTERN.fullmatch(run_id) or not await run_manager.delete(
             run_id,
             owner_id=request.state.owner_id,
@@ -552,6 +576,7 @@ app = create_app()
 
 
 def _frontend_export_redirect(frontend_url: str, result: str) -> RedirectResponse:
+    """Build the frontend redirect that reports a Google export outcome."""
     destination = f"{frontend_url}/?google_export={quote(result, safe='')}"
     return RedirectResponse(
         destination,
@@ -565,6 +590,7 @@ def _store_google_export_result(
     owner_id: str,
     result: dict[str, str | None],
 ) -> None:
+    """Save the completed spreadsheet URL and reject duplicate export completion."""
     if owner_id not in results and len(results) >= _MAX_OAUTH_ATTEMPTS:
         results.pop(next(iter(results)))
     results[owner_id] = result

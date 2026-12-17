@@ -24,6 +24,7 @@ class ValidatedTarget:
 
 Resolver = Callable[[str, int], Awaitable[Sequence[str]]]
 
+# Tracking-only query parameters are dropped during URL canonicalization.
 _TRACKING_KEYS = {"fbclid", "gclid", "mc_cid", "mc_eid", "igshid"}
 
 
@@ -40,6 +41,7 @@ async def resolve_host(hostname: str, port: int) -> Sequence[str]:
     except OSError as exc:
         raise URLValidationError("URL hostname could not be resolved") from exc
 
+    # Collect unique IPv4 and IPv6 addresses returned by the system resolver.
     addresses = []
     for family, _socktype, _protocol, _canonical_name, sockaddr in records:
         if family in (socket.AF_INET, socket.AF_INET6):
@@ -51,6 +53,7 @@ def _parse_network_url(
     url: str,
     blocked_domains: Sequence[str] = (),
 ) -> tuple[str, str, int]:
+    """Parse and validate a network URL before DNS and address checks."""
     if not url or url != url.strip() or any(char.isspace() for char in url):
         raise URLValidationError("URL must not contain whitespace")
 
@@ -112,6 +115,7 @@ async def validate_url(
     if not addresses:
         raise URLValidationError("URL hostname has no usable IP addresses")
 
+    # Reject the hostname if any DNS answer is non-public; pin the accepted addresses afterward.
     normalized_addresses: list[str] = []
     for raw_address in addresses:
         try:
@@ -161,6 +165,7 @@ def normalize_url(url: str) -> str:
     if path != "/":
         path = path.rstrip("/") or "/"
 
+    # Preserve semantic query parameters while removing known tracking-only values.
     query_items = []
     for key, value in parse_qsl(parsed.query, keep_blank_values=True):
         lowered = key.lower()

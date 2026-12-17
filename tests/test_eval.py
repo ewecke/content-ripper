@@ -12,6 +12,7 @@ from eval.run_eval import _evaluate_reviews, _evaluate_run, evaluate
 
 
 def test_evaluation_uses_fixture_sites_without_model_metrics() -> None:
+    """Test evaluation uses fixture sites without model metrics."""
     report = asyncio.run(evaluate())
 
     assert report["evaluation_scope"].startswith("local fixture crawl only")
@@ -30,6 +31,7 @@ def test_evaluation_uses_fixture_sites_without_model_metrics() -> None:
 
 
 def test_saved_run_metrics_validate_analysis_pack_and_reviewer_scores(tmp_path: Path) -> None:
+    """Test saved run metrics validate analysis pack and reviewer scores."""
     pages, analyses, synthesis, request = load_fixture_inputs()
     run_dir = tmp_path / "scored-run"
     (run_dir / "pages").mkdir(parents=True)
