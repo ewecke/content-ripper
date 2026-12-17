@@ -63,7 +63,7 @@ def make_analysis(page_id: str = "p_001") -> dict:
     }
 
 
-def make_response(parsed: dict, *, input_tokens: int = 400, output_tokens: int = 100):
+def make_response(parsed, *, input_tokens: int = 400, output_tokens: int = 100):
     """Build a model response stub with parsed output and token usage."""
     return SimpleNamespace(
         output_parsed=parsed,
@@ -171,6 +171,40 @@ def test_page_is_marked_failed_after_second_invalid_response(tmp_path: Path) -> 
     assert len(client.calls) == 2
     report = json.loads((tmp_path / "failed-run" / "run-report.json").read_text(encoding="utf-8"))
     assert report["analysis"]["pages"][0]["status"] == "analysis_failed"
+
+
+def test_unparseable_structured_model_response_fails_closed(tmp_path: Path) -> None:
+    """Retry a missing parsed response once, then fail without saving an analysis."""
+    invalid = make_response(None)
+    client = FakeResponses([invalid, invalid])
+    analyzer = PageAnalyzer(client=client, model="gpt-6-luna", data_dir=tmp_path)
+
+    result = run(analyzer.analyze_pages([make_page()], make_request(), run_id="malformed-json"))[0]
+
+    assert result.status == "analysis_failed"
+    assert result.error == "output_validation_failed"
+    assert result.validation_retries == 1
+    assert len(client.calls) == 2
+    assert not (tmp_path / "malformed-json" / "analyses" / "p_001.json").exists()
+
+
+def test_model_response_missing_required_field_fails_closed(tmp_path: Path) -> None:
+    """Retry a response missing confidence once, then fail without saving it."""
+    missing_field = make_analysis()
+    missing_field.pop("confidence")
+    invalid = make_response(missing_field)
+    client = FakeResponses([invalid, invalid])
+    analyzer = PageAnalyzer(client=client, model="gpt-6-luna", data_dir=tmp_path)
+
+    result = run(
+        analyzer.analyze_pages([make_page()], make_request(), run_id="missing-confidence")
+    )[0]
+
+    assert result.status == "analysis_failed"
+    assert result.error == "output_validation_failed"
+    assert result.validation_retries == 1
+    assert len(client.calls) == 2
+    assert not (tmp_path / "missing-confidence" / "analyses" / "p_001.json").exists()
 
 
 def test_unsupported_evidence_is_removed_and_claim_is_dropped() -> None:

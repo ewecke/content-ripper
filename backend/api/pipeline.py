@@ -122,19 +122,14 @@ class PipelineRunner:
             warnings=warnings,
         )
         try:
-            async with SiteSynthesizer.from_settings(settings=self.settings) as synthesizer:
-                synthesis_result = await synthesizer.synthesize(
-                    pages,
-                    analyses,
-                    request,
-                    run_id=run_id,
-                )
+            synthesizer = SiteSynthesizer.from_settings(settings=self.settings)
+            synthesis_result = synthesizer.synthesize(
+                pages,
+                analyses,
+                request,
+                run_id=run_id,
+            )
         except Exception as exc:
-            if isinstance(exc, AnalysisConfigurationError):
-                raise RunFailure(
-                    "configuration_error",
-                    "The language model is not configured on this server.",
-                ) from exc
             raise RunFailure("synthesis_failed", "Site synthesis could not be completed.") from exc
 
         if synthesis_result.synthesis is None or synthesis_result.status != "completed":

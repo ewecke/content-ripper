@@ -46,15 +46,7 @@ def test_pipeline_runs_each_stage_and_forwards_progress(monkeypatch, tmp_path: P
             return [result]
 
     class FixtureSynthesizer:
-        async def __aenter__(self):
-            """Return FixtureSynthesizer for use as an async context manager."""
-            return self
-
-        async def __aexit__(self, *_args) -> None:
-            """Finish the FixtureSynthesizer async context without external side effects."""
-            return None
-
-        async def synthesize(self, _pages, _analyses, _request, *, run_id):
+        def synthesize(self, _pages, _analyses, _request, *, run_id):
             """Return the fixture site synthesis used by the pipeline test."""
             return SimpleNamespace(status="completed", synthesis=synthesis)
 

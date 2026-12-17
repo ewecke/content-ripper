@@ -1,0 +1,27 @@
+{
+  "evidence_type": "local Google Sheets API mock failure output; no external request",
+  "case": "destination_write_failure_after_spreadsheet_creation",
+  "mock_sequence": [
+    {
+      "method": "POST",
+      "operation": "create spreadsheet",
+      "status_code": 200
+    },
+    {
+      "method": "POST",
+      "operation": "write formatting",
+      "status_code": 400
+    },
+    {
+      "method": "DELETE",
+      "operation": "delete partial spreadsheet",
+      "status_code": 204
+    }
+  ],
+  "result": {
+    "export_status": "failed",
+    "cleanup_failed": false,
+    "success_url_returned": false
+  },
+  "test_reference": "tests/test_google_sheets.py::test_google_export_deletes_partial_spreadsheet_after_api_failure"
+}

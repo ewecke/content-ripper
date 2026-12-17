@@ -11,9 +11,9 @@ flowchart LR
     U[URL and authorization] --> API[FastAPI validation and run manager]
     API --> C[Crawler: robots, DNS pinning, extraction]
     C --> P[Page records]
-    P --> A[GPT-6 Luna analyzer]
+    P --> A[GPT-6 Luna page analyzer]
     A --> V[Schema and evidence validation]
-    V --> S[Site synthesizer]
+    V --> S[Deterministic site synthesis]
     S --> G[Deterministic pack generator]
     G --> F[Brief, page docs, map, model, recommendations]
     F --> UI[React progress and downloads]
@@ -31,8 +31,9 @@ flowchart LR
 2. The API rejects unsafe destinations and puts the run into a bounded background queue.
 3. The crawler follows `robots.txt`, limits request speed, pins public DNS results, and records
    observable page data.
-4. GPT-6 Luna analyzes pages and proposes a site model. The backend validates structured output
-   and checks claims against page evidence.
+4. GPT-6 Luna analyzes each page. The backend validates structured output and checks claims
+   against page evidence. Deterministic code then groups the validated analyses into a site model;
+   it makes no LLM call.
 5. Deterministic templates generate individual Markdown/JSON/CSV files and an interactive HTML
    content map. The map loads the selected page's full text through the app; page Markdown files
    include the extracted text for offline reading. The browser can download files individually or
@@ -44,9 +45,9 @@ flowchart LR
   `render_js`, optional BCP-47 `output_language`, and required `authorization_confirmed: true`.
   Unsafe URLs and invalid types or ranges are rejected before crawling.
 - **LLM:** the page analyzer returns a constrained page type, purpose, sections, functionality,
-  issues and confidence. Claims require evidence from the source. The site synthesizer combines
-  validated page analyses into the information architecture and recommendations. The model gets
-  no tools; its output is schema- and reference-validated before generation.
+  issues and confidence. Claims require evidence from the source. This is the app's only LLM stage.
+  Deterministic site synthesis combines validated analyses and page records into the information
+  architecture and recommendations, then validates every page reference before generation.
 - **Destination:** generated Rebuild Pack files are available locally. After explicit Google
   consent, the Sheets API creates a private spreadsheet with `Overview`, `Pages`, `Sections`,
   `Functionality`, `Improvements`, `Content Types`, `Components`, `Redirects`, and `Source Text`
@@ -191,15 +192,18 @@ methodology and score inputs are in [run_eval.py](eval/run_eval.py) and `eval/la
 
 - `backend/api/`: FastAPI routes, local run ownership, Google OAuth and Sheets export.
 - `backend/crawler/`: URL validation, robots policy, safe fetching, extraction and rendering.
-- `backend/agents/`: direct analyzer and synthesizer LLM calls plus evidence/reference validation.
+- `backend/agents/`: the page analyzer's LLM call, evidence checks, deterministic site synthesis,
+  and reference validation.
 - `backend/schemas/`: typed request, page, analysis and synthesis contracts.
-- `prompts/`: versioned analyzer and synthesizer instructions.
+- `prompts/`: versioned analyzer instructions.
 - `templates/`: generated Rebuild Pack files and the content map.
 - `frontend/`: React interface and API client.
 - `tests/`: local fixtures and contract/integration tests.
 - `eval/`: labeled fixture inputs and offline evaluation.
+- `documentation/TECH_STACK.md`: frontend, backend, development, and Docker technology inventory.
 - `documentation/contracts.md`: course-facing source, LLM, destination, examples and failure rules.
-- `documentation/evidence/`: one synthetic LLM result, mock Sheets result and failure evidence.
+- `documentation/evidence/`: synthetic model output, failure cases, mock Sheets output, a screenshot
+  of a successful live spreadsheet export, and the latest local verification record.
 - `documentation/STAGE1_SPEC.md`: product scope, crawler contracts and trust boundaries.
 - `AGENTS.md`: implementation instructions, repository map and coding-agent rules.
 
@@ -221,7 +225,8 @@ methodology and score inputs are in [run_eval.py](eval/run_eval.py) and `eval/la
 
 Stages 1–7 are implemented. Stage 8's local evaluation, security review, container configuration,
 and release evidence are in progress. ZIP and Google Sheets flows have local mocked contract tests;
-a live OAuth walkthrough remains pending. One synthetic page has a saved real model response, but
+a successful live Sheets export screenshot is saved in `documentation/evidence/`; live OAuth
+failure-path checks remain pending. One synthetic page has a saved real model response, but
 model-backed site benchmarks and the three-person review remain unevaluated. The recorded demo and
 final submission remain release tasks. Public deployment is out of scope for this local MVP. See
 `documentation/IMPLEMENTATION_PLAN.md` and `documentation/contracts.md` for current project details.

@@ -380,6 +380,33 @@ def test_crawler_builds_page_records_from_local_site_snapshots(kind: str, tmp_pa
         assert "Rendered JavaScript fixture" in result.pages[0].main_text
 
 
+def test_crawler_deduplicates_urls_discovered_by_sitemap_and_page_links(tmp_path: Path) -> None:
+    """Fetch a source page once even when sitemap and links both discover it."""
+    site = FixtureSite("static")
+    crawler = WebsiteCrawler(
+        data_dir=tmp_path,
+        blocked_domains=(),
+        resolver=fixture_resolver,
+        transport_factory=lambda _target: site.transport(),
+        renderer=FixtureRenderer(),
+        minimum_request_interval=0,
+    )
+    request = CrawlRequest(
+        url=f"https://{site.hostname}/",
+        max_pages=3,
+        max_depth=2,
+        render_js=False,
+        authorization_confirmed=True,
+    )
+
+    result = run(crawler.crawl(request, run_id="duplicate-source-url"))
+
+    duplicate_url = f"https://{site.hostname}/pages/page-01"
+    get_requests = [url for method, url in site.requests if method == "GET"]
+    assert len({page.url for page in result.pages}) == len(result.pages)
+    assert get_requests.count(duplicate_url) == 1
+
+
 def test_crawler_does_not_fetch_disallowed_pages(tmp_path: Path) -> None:
     """Test crawler does not fetch disallowed pages."""
     site = FixtureSite("static", robots_text="User-agent: *\nDisallow: /\n")

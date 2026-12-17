@@ -13,9 +13,11 @@ areas, and unobserved integrations were not analyzed.
 - `content-map.html`: interactive page tree and detail view. The complete page text loads when opened from the app; page Markdown files include it for offline reading.
 - `pages/`: one Markdown specification per crawled page.
 - `content-model.md`: content types and reusable components from the site synthesis.
-- `improvements.md`: prioritized model and deterministic findings.
-- `redirects.csv`: proposed redirects. Review every row before deployment.
-- `run-report.json`: crawl, analysis, synthesis, generation, token, cost, warning, and duration data.
+- `improvements.md`: prioritized evidence-checked page-analysis and deterministic findings.
+- `redirects.csv`: redirect suggestions, if any. The deterministic synthesizer does not infer
+  migration redirects; confirm routes with the site owner.
+- `run-report.json`: crawl, analysis, deterministic synthesis, generation, token, cost, warning,
+  and duration data. Only page analysis uses the LLM.
 
 ## Review before implementation
 

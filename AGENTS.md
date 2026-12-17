@@ -17,8 +17,8 @@ Also read `documentation/STAGE1_SPEC.md`, the source of truth for contracts, cri
 |---|---|---|---|---|---|
 | **Crawler** | Deterministic code (no LLM) | Validated URL, limits | Page records (contract 2.2) | Make HTTP requests while respecting `robots.txt` and 1 request/second | Follow external links, submit forms, perform actions on the site |
 | **Analyzer** | LLM | 1 page record | Analysis JSON (contract 2.3) | Interpret the provided content | Use external knowledge about the site, access the network, call tools |
-| **Synthesizer** | LLM | Summarized analyses of all pages | Site JSON (contract 2.4) | Group, deduplicate, propose architecture | Invent pages, fields, or functionality |
-| **Validator** | Deterministic code | LLM outputs | Approved or error with reason | Reject invalid output, request 1 retry | Correct content on its own |
+| **Synthesizer** | Deterministic code | Page records and validated analyses | Site JSON (contract 2.4) | Group observed routes and page types, deduplicate repeated components, build recommendations | Call an LLM, infer unsupported audiences, invent redirects or business fields |
+| **Validator** | Deterministic code | Analyzer output and site model | Approved or error with reason | Validate evidence, schema, and references | Call an LLM or invent missing content |
 | **Generator** | Deterministic code (templates) | Validated JSON | Rebuild Pack files | Fill templates, escape HTML | Call an LLM, change the meaning of the data |
 
 ## System contracts
@@ -26,9 +26,9 @@ Also read `documentation/STAGE1_SPEC.md`, the source of truth for contracts, cri
 - **Source/input:** public website URL submitted as `CrawlRequest` JSON to `POST /runs`. Required
   fields include `url` and `authorization_confirmed: true`; page limits and language use are
   validated before crawling.
-- **LLM:** the analyzer returns a typed page classification with evidence; the synthesizer returns
-  a typed site model. Both use direct structured Responses API calls without tools, and their
-  results are validated before later stages use them.
+- **LLM:** only the page analyzer uses the OpenAI Responses API. Its typed page classification and
+  claims are evidence-checked before use. The site synthesizer is deterministic code that turns
+  validated page analyses and crawler records into the site model; it has no model client or prompt.
 - **Destination/output:** deterministic generation writes the Rebuild Pack. After explicit OAuth
   consent, Google Sheets API can create one private spreadsheet per completed run, with a stable
   page ID for traceability. Repeated exports of that run reuse the saved spreadsheet result.

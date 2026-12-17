@@ -1,0 +1,13 @@
+{
+  "evidence_type": "local analyzer failure output; fake Responses API, no network or model call",
+  "case": "malformed_structured_llm_response",
+  "configured_model_label": "gpt-6-luna (fake response client)",
+  "responses_attempted": 2,
+  "response_shape": "output_parsed is null",
+  "result": {
+    "status": "analysis_failed",
+    "error": "output_validation_failed",
+    "validation_retries": 1,
+    "analysis_saved": false
+  }
+}

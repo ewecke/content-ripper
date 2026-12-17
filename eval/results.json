@@ -1,26 +1,26 @@
 {
-  "generated_at": "2026-12-17T00:37:04.051706+00:00",
+  "generated_at": "2026-12-17T21:20:12.788275+00:00",
   "evaluation_scope": "local fixture crawl only; no model requests or public site fetches",
   "fixture_crawl_checks": {
     "static": {
       "crawl_coverage_percent": 100.0,
       "broken_link_recall_percent": 100.0,
       "pages_crawled": 20,
-      "duration_seconds": 0.062,
+      "duration_seconds": 0.063,
       "warnings": []
     },
     "wordpress": {
       "crawl_coverage_percent": 100.0,
       "broken_link_recall_percent": 100.0,
       "pages_crawled": 20,
-      "duration_seconds": 0.061,
+      "duration_seconds": 0.062,
       "warnings": []
     },
     "js_heavy": {
       "crawl_coverage_percent": 100.0,
       "broken_link_recall_percent": 100.0,
       "pages_crawled": 20,
-      "duration_seconds": 0.045,
+      "duration_seconds": 0.047,
       "warnings": []
     }
   },

@@ -1,0 +1,25 @@
+{
+  "evidence_type": "local API failure output; in-process fixture transport",
+  "case": "authorization_not_confirmed",
+  "test_reference": "tests/test_api.py::test_invalid_authorization_and_non_public_dns_are_rejected",
+  "request": {
+    "url": "https://static.fixture.test/",
+    "authorization_confirmed": false
+  },
+  "response": {
+    "status_code": 400,
+    "body": {
+      "detail": [
+        {
+          "loc": [
+            "body",
+            "authorization_confirmed"
+          ],
+          "msg": "Input should be True",
+          "type": "literal_error"
+        }
+      ]
+    }
+  },
+  "pipeline_calls": 0
+}

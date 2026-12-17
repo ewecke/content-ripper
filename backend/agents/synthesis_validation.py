@@ -19,7 +19,7 @@ _EFFORT_ORDER = {"low": 0, "medium": 1, "high": 2}
 
 
 class SynthesisValidationError(ValueError):
-    """Raised when model-created page references or redirects do not resolve safely."""
+    """Raised when page references or redirects do not resolve safely."""
 
     def __init__(self, errors: list[str]) -> None:
         """Initialize SynthesisValidationError with its dependencies and runtime state."""
@@ -198,7 +198,7 @@ def compute_deterministic_issues(pages: list[PageRecord]) -> list[Improvement]:
 
 
 def merge_improvements(
-    model_issues: list[Improvement],
+    page_analysis_issues: list[Improvement],
     deterministic_issues: list[Improvement],
 ) -> list[Improvement]:
     """Merge duplicate recommendations and order them by priority."""
@@ -207,7 +207,7 @@ def merge_improvements(
     # Map normalized issue signatures to their position in the merged list.
     by_issue: dict[str, int] = {}
 
-    for issue in (*model_issues, *deterministic_issues):
+    for issue in (*page_analysis_issues, *deterministic_issues):
         key = _normalize(issue.issue)
         if key not in by_issue:
             by_issue[key] = len(merged)
@@ -236,12 +236,12 @@ def merge_improvements(
 
 
 def collect_open_questions(
-    model_questions: list[str],
+    existing_questions: list[str],
     analyses: list[PageAnalysis],
 ) -> list[str]:
     """Collect unresolved site details that require human follow-up."""
-    # Keep model questions and add follow-ups for low-confidence page analyses.
-    questions = [question.strip() for question in model_questions if question.strip()]
+    # Add follow-ups for low-confidence page analyses to caller-supplied questions.
+    questions = [question.strip() for question in existing_questions if question.strip()]
     questions.extend(
         f"What is the intended purpose of page {analysis.page_id}? "
         "Its available content was inconclusive."

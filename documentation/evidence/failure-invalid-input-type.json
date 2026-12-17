@@ -1,0 +1,28 @@
+{
+  "evidence_type": "local API failure output; in-process ASGI app and fixture DNS",
+  "case": "invalid_input_type",
+  "request": {
+    "url": "https://static.fixture.test/",
+    "max_pages": "two",
+    "max_depth": 2,
+    "render_js": false,
+    "output_language": "pt-BR",
+    "authorization_confirmed": true
+  },
+  "response": {
+    "status_code": 400,
+    "body": {
+      "detail": [
+        {
+          "loc": [
+            "body",
+            "max_pages"
+          ],
+          "msg": "Input should be a valid integer",
+          "type": "int_type"
+        }
+      ]
+    }
+  },
+  "pipeline_calls": 0
+}

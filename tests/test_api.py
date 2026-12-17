@@ -7,6 +7,7 @@ import base64
 import time
 from dataclasses import replace
 from pathlib import Path
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from httpx import ASGITransport, AsyncClient
@@ -187,6 +188,33 @@ def test_invalid_authorization_and_non_public_dns_are_rejected(tmp_path: Path) -
     asyncio.run(exercise())
 
 
+def test_missing_required_field_and_invalid_type_are_rejected(tmp_path: Path) -> None:
+    """Reject missing fields and invalid JSON field types before starting a run."""
+    settings = _settings(tmp_path)
+    pipeline = FakePipelineRunner(tmp_path)
+    manager = _manager(tmp_path, pipeline)
+    app = create_app(settings=settings, manager=manager, resolver=fixture_resolver)
+
+    async def exercise() -> None:
+        """Exercise both request-contract failures through the HTTP API."""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            missing_url = _payload()
+            missing_url.pop("url")
+            missing = await client.post("/runs", json=missing_url)
+            wrong_type = await client.post("/runs", json=_payload(max_pages="two"))
+
+            assert missing.status_code == 400
+            assert missing.json()["detail"][0]["loc"] == ["body", "url"]
+            assert wrong_type.status_code == 400
+            assert wrong_type.json()["detail"][0]["loc"] == ["body", "max_pages"]
+            assert pipeline.calls == 0
+        await manager.close()
+
+    asyncio.run(exercise())
+
+
 def test_robots_failure_has_a_recoverable_status(tmp_path: Path) -> None:
     """Test robots failure has a recoverable status."""
     settings = _settings(tmp_path)
@@ -344,6 +372,48 @@ def test_google_sheet_export_blocks_a_second_active_attempt_for_the_run(tmp_path
             assert "google_export=in_progress" in second.headers["location"]
             assert len(app.state.google_oauth_attempts) == 1
             assert len(app.state.google_export_run_locks) == 1
+        await manager.close()
+
+    asyncio.run(exercise())
+
+
+def test_google_oauth_consent_cancellation_creates_no_export(tmp_path: Path) -> None:
+    """Cancel OAuth consent and confirm no destination result is recorded."""
+    settings = replace(
+        _settings(tmp_path),
+        google_oauth_client_id="synthetic-client-id",
+        google_oauth_client_secret="synthetic-client-secret",
+    )
+    pipeline = FakePipelineRunner(tmp_path)
+    manager = _manager(tmp_path, pipeline)
+    app = create_app(settings=settings, manager=manager, resolver=fixture_resolver)
+
+    async def exercise() -> None:
+        """Run the OAuth cancellation path with synthetic credentials only."""
+        async with AsyncClient(
+            transport=ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            accepted = (await client.post("/runs", json=_payload())).json()
+            run_id = accepted["run_id"]
+            await _wait_for_status(client, run_id, "completed")
+            private_dir = tmp_path / run_id / "private"
+            private_dir.mkdir()
+            (private_dir / "sheets-export.json").write_text("{}", encoding="utf-8")
+
+            start = await client.get(
+                f"/runs/{run_id}/exports/google-sheets", follow_redirects=False
+            )
+            state = parse_qs(urlsplit(start.headers["location"]).query)["state"][0]
+            callback = await client.get(
+                "/oauth/google/callback", params={"error": "access_denied", "state": state}
+            )
+
+            assert start.status_code == 302
+            assert callback.status_code == 303
+            assert "google_export=cancelled" in callback.headers["location"]
+            assert app.state.google_oauth_attempts == {}
+            assert app.state.google_export_run_locks == {}
+            assert (await client.get("/oauth/google/result")).status_code == 404
         await manager.close()
 
     asyncio.run(exercise())

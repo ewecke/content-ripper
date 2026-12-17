@@ -1,0 +1,13 @@
+{
+  "evidence_type": "local crawl fixture output; in-process HTTP transport, no public request",
+  "case": "duplicate_source_url_discovered_from_sitemap_and_page_link",
+  "duplicate_url": "https://static.fixture.test/pages/page-01",
+  "discovery_sources": [
+    "sitemap",
+    "homepage link"
+  ],
+  "page_records_returned": 3,
+  "unique_page_record_urls": 3,
+  "GET_requests_for_duplicate_url": 1,
+  "result": "one page record and one GET request for the normalized URL"
+}

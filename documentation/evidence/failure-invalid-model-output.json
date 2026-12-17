@@ -1,0 +1,41 @@
+{
+  "evidence_type": "local analyzer failure output; fake Responses API, no network or model call",
+  "case": "schema_invalid_model_output_after_one_retry",
+  "test_reference": "tests/test_analyzer.py::test_page_is_marked_failed_after_second_invalid_response",
+  "model": "gpt-6-luna (configured label only; fake response client used)",
+  "fake_responses": [
+    {
+      "page_id": "p_001",
+      "page_type": "unknown"
+    },
+    {
+      "page_id": "p_001",
+      "page_type": "unknown"
+    }
+  ],
+  "responses_attempted": 2,
+  "result": {
+    "status": "analysis_failed",
+    "error": "output_validation_failed",
+    "analysis": null
+  },
+  "saved_run_report_entry": {
+    "page_id": "p_001",
+    "status": "analysis_failed",
+    "cache_hit": false,
+    "validation_retries": 1,
+    "rate_limit_retries": 0,
+    "evidence_total": 0,
+    "evidence_verified": 0,
+    "evidence_rejected": 0,
+    "dropped_claims": 0,
+    "usage": {
+      "input_tokens": 800,
+      "output_tokens": 200,
+      "cached_input_tokens": 100,
+      "total_tokens": 1000
+    },
+    "estimated_cost_usd": 0.000171,
+    "error": "output_validation_failed"
+  }
+}

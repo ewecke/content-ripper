@@ -1,7 +1,8 @@
 # Project 1 system contracts
 
-This document describes the source, LLM, and destination contracts required by the Ironhack
-Project 1 guide. Detailed crawler and trust-boundary requirements remain in `STAGE1_SPEC.md`.
+This document describes the source, single LLM stage, deterministic site synthesis, and destination
+contracts required by the Ironhack Project 1 guide. Detailed crawler and trust-boundary
+requirements remain in `STAGE1_SPEC.md`.
 
 ## Source system and input contract
 
@@ -47,26 +48,42 @@ Rejected input: the page limit is outside the allowed range and authorization is
 The canonical examples are `tests/fixtures/schemas/crawl_request.valid.json` and
 `tests/fixtures/schemas/crawl_request.invalid.json`.
 
-## LLM contract
+## LLM and deterministic transformation contracts
 
-The application makes two bounded, direct OpenAI Responses API transformations:
+The application makes one bounded, direct OpenAI Responses API transformation:
 
 1. **Page analysis:** classify a page, summarize its purpose and sections, identify functionality
    and issues, and attach source evidence. Input is a validated page record, with main text bounded
    to 6 KB per page for the model. The model receives no tools or network access.
-2. **Site synthesis:** combine validated page analyses into a site purpose, audience, information
-   architecture, content types, reusable components, improvements, redirects, and open questions.
-   The synthesizer receives validated summaries, not full page text.
-
 Page-type values are `home`, `listing`, `detail`, `article`, `form`, `contact`, `login`, `legal`,
 and `other`. Issue categories are `seo`, `accessibility`, `content`, `structure`, and `links`;
 severity values are `high`, `medium`, and `low`. Improvement priority is `high`, `medium`, or
 `low`; effort is `low`, `medium`, or `high`.
 
-The model must not invent source evidence, page IDs, or unavailable facts. Unsupported evidence is
-removed, invalid output gets at most one correction attempt, and invalid site references are
-rejected before generation. Source text is treated as untrusted data and is never interpreted as
-instructions.
+The analyzer must not invent source evidence or unavailable facts. Unsupported evidence is removed
+and invalid analyzer output gets at most one correction attempt. Source text is treated as
+untrusted data and is never interpreted as instructions.
+
+## Deterministic site synthesis contract
+
+The site synthesizer makes no LLM call. It consumes crawler page records and validated
+`PageAnalysis` objects, then builds the `SiteSynthesis` object in code:
+
+- The information architecture nests observed URL paths and uses extracted page titles, with a
+  readable path label when no title was extracted.
+- Content types group pages by the analyzer's validated page-type classification. Their fields are
+  limited to page-record fields observed in that group.
+- A reusable component is included only when the analyzer reports its label on at least two
+  distinct pages.
+- Analyzer issues become recommendations with fixed category-based suggestions. Deterministic
+  checks add observable issues such as broken internal links, missing titles or alt text, duplicate
+  titles or text, multiple H1 headings, and thin extracted text.
+- Redirects remain empty because the crawler does not establish migration intent. Audience remains
+  `Unknown` because the page-analysis contract does not produce an evidence-checked audience field.
+  Open questions make those gaps explicit.
+
+The resulting `SiteSynthesis` is schema-validated, and all page IDs and paths are reference-checked
+before generation. This stage has no model client, prompt, network access, retries, or token usage.
 
 Canonical schemas and examples: `backend/schemas/page_analysis.py`,
 `backend/schemas/site_synthesis.py`, and their valid/invalid JSON fixtures in
@@ -92,7 +109,7 @@ The Sheets destination has one header row per tab:
 | `Redirects` | `From: string`, `To: string`, `Reason: string` |
 | `Source Text` | `Page title: string`, `URL: string`, `Part: integer`, `Text: string up to 40,000 characters` |
 
-Values are written as literal `RAW` data. Page type is restricted to the page types in the LLM
+Values are written as literal `RAW` data. Page type is restricted to the types in the analyzer
 contract above. Priority and effort use their stated enums. Page IDs identify the source records.
 
 The server starts the consent flow with `GET /runs/{run_id}/exports/google-sheets`, exchanges the
@@ -110,8 +127,8 @@ Valid synthesis output accepted for destination generation:
 
 ```json
 {
-  "site_purpose": "Present products to potential customers.",
-  "audience": "Potential customers.",
+  "site_purpose": "Shows available products.",
+  "audience": "Unknown",
   "information_architecture": [
     {"path": "/", "label": "Home", "children": []}
   ],
@@ -133,7 +150,7 @@ synthetic):
 }
 ```
 
-Rejected synthesis output: `urgent` is not an allowed priority, and `p_missing` is not a known
+Rejected site model: `urgent` is not an allowed priority, and `p_missing` is not a known
 source page ID. It is rejected before the app writes any destination rows and therefore produces
 no success record.
 
@@ -162,8 +179,9 @@ no success record.
 
 - Missing fields, wrong types, out-of-range values, unsafe URLs, and absent authorization are
   rejected at the API boundary before crawling.
-- Invalid model JSON/schema results receive one correction attempt; remaining invalid output fails
-  the relevant pipeline stage and is not generated.
+- Invalid analyzer JSON/schema results receive one correction attempt; remaining invalid output
+  fails page analysis and is excluded from synthesis.
+- Invalid deterministic site-model references fail synthesis before pack generation.
 - Transient Google API errors are retried a bounded number of times. If a partially created sheet
   cannot be completed, the app attempts to delete it and reports when cleanup fails.
 - A Google export is idempotent per completed run: after a successful export, repeat requests

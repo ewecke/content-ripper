@@ -1,0 +1,19 @@
+{
+  "evidence_type": "local OAuth callback output; synthetic credentials, no Google request",
+  "case": "google_consent_cancelled",
+  "callback_query": {
+    "error": "access_denied",
+    "state": "[redacted test state]"
+  },
+  "response": {
+    "status_code": 303,
+    "redirect_query": {
+      "google_export": "cancelled"
+    }
+  },
+  "oauth_attempt_cleared": true,
+  "export_lock_cleared": true,
+  "result_endpoint_status": 404,
+  "google_api_calls": 0,
+  "test_reference": "tests/test_api.py::test_google_oauth_consent_cancellation_creates_no_export"
+}

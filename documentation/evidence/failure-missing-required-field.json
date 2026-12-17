@@ -1,0 +1,27 @@
+{
+  "evidence_type": "local API failure output; in-process ASGI app and fixture DNS",
+  "case": "missing_required_input_field",
+  "request": {
+    "max_pages": 2,
+    "max_depth": 2,
+    "render_js": false,
+    "output_language": "pt-BR",
+    "authorization_confirmed": true
+  },
+  "response": {
+    "status_code": 400,
+    "body": {
+      "detail": [
+        {
+          "loc": [
+            "body",
+            "url"
+          ],
+          "msg": "Field required",
+          "type": "missing"
+        }
+      ]
+    }
+  },
+  "pipeline_calls": 0
+}

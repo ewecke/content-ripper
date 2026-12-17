@@ -97,23 +97,35 @@ Page record, **extracted data without interpretation**:
 4. Write analytical text in `output_language`; if it is omitted, use the source website's primary language. Keep `evidence` verbatim in its original language.
 5. Use low reasoning effort (start with `low` for GPT-6 Luna). Make one correction attempt if JSON validation fails.
 
-### 2.4 LLM contract (site synthesis)
+### 2.4 Deterministic contract (site synthesis)
 
-**Input:** a list of per-page analyses (summarized, without `main_text`).
-**Output:**
+**Input:** crawled page records and validated per-page `PageAnalysis` objects.
+**Output:** a `SiteSynthesis` object assembled by deterministic code. This stage makes no LLM call.
 
 ```json
 {
-  "site_purpose": "string",
-  "audience": "string",
+  "site_purpose": "Shows available products.",
+  "audience": "Unknown",
   "information_architecture": [{"path": "/products", "label": "Products", "children": []}],
-  "content_types": [{"name": "Product", "fields": [{"name": "title", "type": "text", "required": true}], "source_pages": ["p_001"]}],
-  "reusable_components": [{"name": "Card", "used_in": ["p_001", "p_004"]}],
-  "improvements": [{"priority": "high", "issue": "string", "pages": ["p_001"], "suggestion": "string", "effort": "low"}],
-  "redirects": [{"from": "/old", "to": "/new", "reason": "string"}],
-  "open_questions": ["string"]
+  "content_types": [{"name": "Listing page", "fields": [{"name": "title", "type": "text", "required": false}], "source_pages": ["p_001"]}],
+  "reusable_components": [],
+  "improvements": [],
+  "redirects": [],
+  "open_questions": ["What audience should the rebuilt site prioritize?", "Which observed content fields must be required in the rebuilt content model?", "Which routes, if any, need redirects during migration?"]
 }
 ```
+
+**Construction rules:** nest observed URL paths and use extracted titles; group content types by
+the validated page-type classification and include only fields observed in the corresponding page
+records; keep reusable components only when the analyzer reports them on at least two distinct
+pages; convert evidence-checked page issues into recommendations with fixed category-based
+suggestions; merge those with deterministic crawler findings. Do not infer audiences, business
+fields, or migration redirects from missing evidence. Use `Unknown` for audience, no redirects, and
+add open questions for unresolved details. Validate the finished object against the schema and
+check all page references before generation.
+
+The only LLM stage is per-page analysis in contract 2.3. Page-purpose and issue text in the site
+model comes from those already validated analyses; site-wide grouping and rules are plain code.
 
 ### 2.5 Output contract (system → user)
 
@@ -189,8 +201,8 @@ flowchart LR
     AN -->|6. JSON| VAL1{Schema validator}
     VAL1 -->|valid| ST
     VAL1 -->|failure, 1 retry| AN
-    ST -->|7. Summarized analyses| SY[Synthesizer agent - LLM]
-    SY -->|8. Site JSON| VAL2{Schema and evidence validator}
+    ST -->|7. Page records and validated analyses| SY[Deterministic site synthesis]
+    SY -->|8. Site model| VAL2{Schema and reference validator}
     VAL2 --> GEN[File generator]
     GEN -->|9. Individual generated files| OUT[(File storage)]
     OUT -->|10. Browse or download files / ZIP; optionally export tables to Sheets| U
@@ -212,7 +224,6 @@ flowchart LR
     end
     subgraph TB_D[Boundary D: external model]
       AN
-      SY
     end
     subgraph TB_E[Boundary E: output consumer]
       AI

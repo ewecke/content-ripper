@@ -11,7 +11,7 @@ Target: a working end-to-end demo in **4 days**, built in stages. Each stage end
 | 2 | Project setup and schemas (implemented) | 1 (morning) | Schemas and local CI checks pass; workflow configured |
 | 3 | Input validation and crawler (implemented) | 1 | Crawler outputs valid page records for a fixture site |
 | 4 | Analyzer agent (per page, implemented) | 2 | Per-page JSON valid, evidence checks pass |
-| 5 | Synthesizer agent and validators (implemented) | 3 (morning) | Site-level JSON valid and grounded |
+| 5 | Deterministic site synthesis and validators (implemented) | 3 (morning) | Site-level JSON valid and grounded |
 | 6 | Generator (Rebuild Pack, implemented) | 3 | Full pack generated from fixtures; 97 local tests pass |
 | 7 | API and frontend | 4 (morning) | User can paste URL, watch progress, browse the pack, and download files individually or as ZIP; optional Sheets export |
 | 8 | Evaluation, hardening, demo | 4 | Success metrics measured; demo recorded |
@@ -104,27 +104,31 @@ remain environment-dependent.
 
 ---
 
-## Stage 5: Synthesizer agent and validators
+## Stage 5: Deterministic site synthesis and validators
 
-**Status:** Implemented. Ruff and Black pass, and all 90 tests pass with mocked Responses API
-outputs. Coverage includes direct and map-reduce synthesis, reference validation, redirects,
-deterministic issues, prioritization, open questions, and prompt-injection boundaries. No live model
-request was made.
+**Status:** Implemented as plain code. Per-page analysis is the only LLM stage. The site model is
+assembled from crawler records and validated page analyses, then schema- and reference-checked.
 
 **Goal:** turn per-page analyses into a site-level model.
 
-1. Write `prompts/synthesizer.md` following contract 2.4.
-2. Prepare the input: compact per-page summaries (type, purpose, components, issues), not full text. If the site is large, synthesize per section (group by URL prefix) first, then run a final pass over section summaries (map-reduce).
-3. Validate the output with `SiteSynthesis`.
-4. Add cross-checks in code:
+1. Group analyzed pages by their validated page type and build content fields only from fields
+   observed in their page records.
+2. Build the information architecture from observed paths and extracted titles. Use stable ordering
+   and path labels for pages without titles.
+3. Include components only when a validated analysis reports them on at least two distinct pages.
+   Use `Unknown`, empty redirects, and explicit open questions where the records do not establish
+   an audience or migration intent.
+4. Convert evidence-checked page issues to recommendations with fixed category-based suggestions,
+   then merge them with observable crawler issues.
+5. Validate the result with `SiteSynthesis`. Add cross-checks in code:
    - Every `page_id` and `source_pages` reference exists.
    - Redirect targets are unique and contain no loops or chains.
-   - Content-type fields reference real pages.
-5. Compute deterministic issues in code, not with the LLM: broken links, missing alt text, missing or duplicate titles, multiple H1s, thin content (fewer than 100 extracted words), duplicate content (normalized text hash).
-6. Merge LLM issues and deterministic issues into one prioritized list.
-7. Collect `open_questions` for the "Gaps" section of the brief.
+   - Content-type fields are based only on fields in their source page records.
+6. Keep synthesis reporting explicit that the method is deterministic and uses zero LLM calls or
+   tokens. Do not create a synthesizer prompt or model client.
 
-**Checkpoint:** site-level JSON is valid, all references resolve, and fixture tests confirm deterministic broken-link issues against the crawler's checked link records.
+**Checkpoint:** the site model is deterministic across repeated fixture runs, validates against the
+schema, references only known pages, and records zero synthesis LLM usage.
 
 ---
 
@@ -164,7 +168,8 @@ failures, previews the content map, filters improvements by priority, and downlo
 individually or as a ZIP. Optional Google Sheets export creates structured tabs and a chunked
 Source Text tab after OAuth consent.
 Local tests cover the archive route, export failures, and per-run spreadsheet reuse. A live OAuth
-browser walkthrough remains pending.
+success export is documented with a screenshot in `documentation/evidence/google-sheets-export.png`;
+live consent cancellation and provider write failure remain pending.
 
 ### 7.1 Backend API
 1. `POST /runs` validates the request, binds it to the signed browser session, and starts a background job; returns `run_id`.
@@ -192,18 +197,21 @@ browser walkthrough remains pending.
 
 **Status:** Local evaluation, security review, Dockerfile/Compose setup, README, mocked Sheets
 contract coverage, and a one-page synthetic model evidence run are implemented.
-Offline fixture evaluation reports 100% crawl coverage and broken-link recall for all three 20-page
-mock sites, and the generator fixture validates all nine output files. A single synthetic page has
-a saved real model response, but model-backed site benchmarks and human ratings remain pending.
-Public deployment is out of scope for this local MVP. The live Google OAuth walkthrough and video
-checkpoint remain open. Ruff, Black, the React production build, and 111 Python tests pass. The
+The offline fixture evaluator was rerun: crawl coverage and broken-link recall are 100% across all
+three 20-page mock sites, fixture compliance passed, and the generator validated all nine output
+files. The full test suite passes (115 tests); Ruff and Black checks and the frontend build pass.
+A site-level model benchmark was attempted using only synthetic in-process fixtures, but the API
+did not return parsed analyses during the run; it was stopped and produced no model metrics.
+Human ratings remain pending. Public deployment is out of scope for this local MVP. The successful
+live Google Sheets export is documented; OAuth cancellation and destination write failure have
+local mocked tests, while live failure walkthroughs and the video checkpoint remain open. The
 previous dependency audit reported no known vulnerabilities; repeat native audits before a release.
 See `documentation/SECURITY_REVIEW.md` and `eval/results.json`.
 
 1. **Implemented:** `eval/run_eval.py` scores supplied run directories and runs local fixture and
    compliance checks. Real model-backed measurements remain pending.
-2. **Pending:** tune prompts and limits after actual model metrics are available; no prompt change
-   was made during offline fixture evaluation.
+2. **Pending:** tune the analyzer prompt and limits after actual model metrics are available; no
+   prompt change was made during offline fixture evaluation.
 3. **Pending:** three independent human ratings.
 4. **Implemented:** trust-boundary review is documented in `documentation/SECURITY_REVIEW.md`;
    security headers and response tests were added.
@@ -228,7 +236,7 @@ repository link are submitted. A public URL is not required for this local MVP.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | JS-heavy sites render slowly or fail | Incomplete data | Timeouts, fall back to HTTP, report partial coverage in `run-report.json` |
-| LLM cost or latency grows with site size | Missed time and cost targets | Page text limits, caching, map-reduce synthesis, `max_pages` cap |
+| Analyzer cost or latency grows with site size | Missed time and cost targets | Page text limits, analysis caching, bounded concurrency, `max_pages` cap |
 | LLM invents details | Loss of trust | Evidence check, schema validation, `null` for unknowns |
 | Prompt injection from site content | Corrupt or malicious output | Data delimiters, no tools for LLMs, validation, quoted source blocks |
 | SSRF through the URL field | Internal network exposure | IP checks on every hop, port restrictions, sandboxed crawler |

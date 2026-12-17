@@ -1,4 +1,4 @@
-"""LLM-backed analysis and synthesis agents."""
+"""LLM-backed page analysis and deterministic site synthesis."""
 
 from backend.agents.analyzer import (
     AnalysisAuthorizationError,
