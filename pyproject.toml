@@ -1,0 +1,49 @@
+[project]
+name = "rebuild-pack-generator"
+version = "0.1.0"
+description = "Generate evidence-grounded website rebuild documentation packs."
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.12,<5",
+    "defusedxml>=0.7.1,<1",
+    "fastapi>=0.115,<1",
+    "httpcore>=1.0.9,<1.1",
+    "httpx>=0.27,<1",
+    "jinja2>=3.1,<4",
+    "openai>=2,<3",
+    "playwright>=1.48,<2",
+    "pydantic>=2.9,<3",
+    "python-dotenv>=1,<2",
+    "trafilatura>=2,<3",
+    "uvicorn[standard]>=0.30,<1",
+]
+
+[dependency-groups]
+dev = [
+    "black>=24.10,<27",
+    "pytest>=9.0.3,<10",
+    "ruff>=0.8,<1",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP"]
+
+[tool.black]
+line-length = 100
+target-version = ["py312"]
+
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["backend"]

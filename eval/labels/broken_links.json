@@ -1,0 +1,4 @@
+{
+  "description": "The local reference fixture links to this intentionally missing route on every page.",
+  "paths": ["/missing"]
+}

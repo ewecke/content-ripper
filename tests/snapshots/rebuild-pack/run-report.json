@@ -1,0 +1,40 @@
+{
+  "run_id": "snapshot",
+  "generated_at": "2026-12-15T10:30:00+00:00",
+  "pages_found": 1,
+  "pages_crawled": 1,
+  "pages_analyzed": 1,
+  "failures": {
+    "crawl": 0,
+    "analysis": 0,
+    "synthesis": 0,
+    "generation": 0
+  },
+  "tokens": {
+    "input_tokens": 0,
+    "output_tokens": 0,
+    "cached_input_tokens": 0,
+    "total_tokens": 0
+  },
+  "estimated_cost_usd": null,
+  "duration_seconds": 0.0,
+  "generation": {
+    "status": "completed",
+    "duration_seconds": 0.0,
+    "output_files": [
+      "README.md",
+      "REBUILD_BRIEF.md",
+      "content-map.html",
+      "content-model.md",
+      "improvements.md",
+      "pages/products-p_001.md",
+      "redirects.csv",
+      "run-report.json",
+      "sitemap.json"
+    ],
+    "warnings": []
+  },
+  "warnings": [
+    "Fixture warning."
+  ]
+}

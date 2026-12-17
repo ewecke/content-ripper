@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8">
+    <title>%TITLE%</title>
+    <meta name="description" content="A local JavaScript-rendered fixture page.">
+    <link rel="canonical" href="%CANONICAL%">
+    <script>
+      document.addEventListener("DOMContentLoaded", () => {
+        const main = document.getElementById("app");
+        main.innerHTML = "<h1>%TITLE%</h1><p>%TEXT%</p><a href='%NEXT%'>Página seguinte</a>";
+      });
+    </script>
+  </head>
+  <body>
+    <header><nav><a href="/">Início</a></nav></header>
+    <main id="app"></main>
+    <a href="/missing">Página ausente</a>
+    <a href="https://outside.example.invalid/">Link externo</a>
+  </body>
+</html>

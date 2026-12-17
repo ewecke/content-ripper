@@ -1,0 +1,21 @@
+{
+  "page_id": "p_001",
+  "url": "https://example.com/products",
+  "status": 200,
+  "title": "Products",
+  "meta_description": "Browse our products.",
+  "canonical_url": "https://example.com/products",
+  "language": "en",
+  "headings": [{"level": 1, "text": "Our products"}],
+  "main_text": "A selection of products.",
+  "links": {
+    "internal": ["https://example.com/products/item"],
+    "external": [],
+    "broken": []
+  },
+  "forms": [{"action": "/search", "method": "get", "fields": ["q"]}],
+  "images": [{"src": "/images/product.jpg", "alt": null}],
+  "detected_tech": ["Example CMS"],
+  "depth": 1,
+  "fetched_at": "2026-12-15T10:00:00Z"
+}

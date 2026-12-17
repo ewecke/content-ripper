@@ -1,0 +1,88 @@
+{
+  "evidence_type": "actual_model_response",
+  "generated_at": "2026-12-17T00:31:26.682934+00:00",
+  "model": "gpt-6-luna",
+  "source_fixture": "tests/fixtures/schemas/page_record.valid.json",
+  "source_page_id": "p_001",
+  "request": {
+    "url": "https://example.com",
+    "max_pages": 50,
+    "max_depth": 3,
+    "render_js": true,
+    "output_language": "en-GB",
+    "authorization_confirmed": true
+  },
+  "source_page_record": {
+    "page_id": "p_001",
+    "url": "https://example.com/products",
+    "status": 200,
+    "title": "Products",
+    "meta_description": "Browse our products.",
+    "canonical_url": "https://example.com/products",
+    "language": "en",
+    "headings": [{"level": 1, "text": "Our products"}],
+    "main_text": "A selection of products.",
+    "links": {
+      "internal": ["https://example.com/products/item"],
+      "external": [],
+      "broken": []
+    },
+    "forms": [{"action": "/search", "method": "get", "fields": ["q"]}],
+    "images": [{"src": "/images/product.jpg", "alt": null}],
+    "detected_tech": ["Example CMS"],
+    "depth": 1,
+    "fetched_at": "2026-12-15T10:00:00Z"
+  },
+  "analysis": {
+    "page_id": "p_001",
+    "page_type": "listing",
+    "purpose": "Presents a selection of products and provides a search form.",
+    "sections": [
+      {
+        "evidence": [
+          "h1: Our products",
+          "A selection of products."
+        ],
+        "name": "Product listing",
+        "summary": "Introduces a selection of products."
+      }
+    ],
+    "components": [
+      "Page heading",
+      "Product image",
+      "Search form",
+      "Internal link"
+    ],
+    "functionality": [
+      {
+        "evidence": [
+          "form action=/search"
+        ],
+        "description": "Provides a GET search form with a query field."
+      },
+      {
+        "evidence": [
+          "https://example.com/products/item"
+        ],
+        "description": "Links to an internal product page."
+      }
+    ],
+    "issues": [
+      {
+        "evidence": [
+          "image missing alt text: /images/product.jpg"
+        ],
+        "category": "accessibility",
+        "severity": "medium",
+        "description": "The product image has no alternative text."
+      }
+    ],
+    "confidence": 0.85
+  },
+  "usage": {
+    "input_tokens": 1176,
+    "output_tokens": 395,
+    "total_tokens": 1571,
+    "estimated_cost_usd": 0.0003151
+  }
+}

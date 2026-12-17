@@ -1,0 +1,22 @@
+{
+  "evidence_type": "synthetic_mock",
+  "provider": "Google Sheets API",
+  "spreadsheet_id": "mock-spreadsheet-id",
+  "spreadsheet_url": "https://docs.google.com/spreadsheets/d/mock-spreadsheet-id/edit",
+  "source_page_ids": ["p_001"],
+  "tabs_written": [
+    "Overview",
+    "Pages",
+    "Sections",
+    "Functionality",
+    "Improvements",
+    "Content Types",
+    "Components",
+    "Redirects",
+    "Source Text"
+  ],
+  "source_text_parts": 1,
+  "value_input_option": "RAW",
+  "credentials_used": false,
+  "external_api_called": false
+}

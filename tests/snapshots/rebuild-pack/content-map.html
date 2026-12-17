@@ -1,0 +1,495 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light">
+    <title>Content map — Example</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --paper: #f4f5f0;
+        --surface: #ffffff;
+        --surface-soft: #f8f9f6;
+        --ink: #1b2922;
+        --muted: #59695f;
+        --faint: #748279;
+        --line: #d9e1da;
+        --line-strong: #bdc9bf;
+        --accent: #1f674b;
+        --accent-strong: #124a34;
+        --focus: #176b4a;
+        --home: #326c50;
+        --listing: #285f9a;
+        --detail: #765397;
+        --article: #a44e2e;
+        --form: #14707a;
+        --contact: #806516;
+        --login: #a14873;
+        --legal: #59665c;
+        --other: #66717a;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-synthesis: none;
+        text-rendering: optimizeLegibility;
+        -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+        background: var(--paper);
+        color: var(--ink);
+      }
+
+      * { box-sizing: border-box; }
+      body { margin: 0; min-width: 320px; min-height: 100vh; }
+      button, input { font: inherit; }
+      ::selection { background: #cce6d8; color: #173d2c; }
+      :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+      .topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 24px;
+        min-height: 76px;
+        padding: 16px 28px;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+      }
+      .brand { min-width: 0; }
+      h1, h2, h3, p { margin-top: 0; }
+      .brand h1 { margin: 0; font-size: 1.25rem; line-height: 1.3; font-weight: 680; letter-spacing: -0.025em; }
+      .brand p { margin: 4px 0 0; color: var(--muted); font-size: 0.84rem; overflow-wrap: anywhere; }
+      .topbar a { color: var(--accent-strong); font-weight: 620; text-decoration-thickness: 1px; text-underline-offset: 3px; white-space: nowrap; }
+      .topbar a:hover { color: #0d422e; }
+
+      .workspace { display: grid; grid-template-columns: minmax(280px, 350px) minmax(0, 1fr); min-height: calc(100vh - 77px); }
+      .navigator {
+        min-width: 0;
+        padding: 24px 20px 28px;
+        background: var(--surface-soft);
+        border-right: 1px solid var(--line);
+      }
+      .navigator h2, .detail h2 { margin: 0; font-size: 1.04rem; line-height: 1.35; letter-spacing: -0.015em; }
+      .navigator-intro { margin: 5px 0 18px; color: var(--muted); font-size: 0.86rem; line-height: 1.5; }
+      .search-label { display: block; margin: 0 0 6px; font-size: 0.8rem; font-weight: 650; color: var(--muted); }
+      .search-input {
+        width: 100%;
+        min-height: 42px;
+        padding: 9px 11px;
+        color: var(--ink);
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        border-radius: 7px;
+        caret-color: var(--accent);
+      }
+      .search-input::placeholder { color: #66746b; opacity: 1; }
+      .tree-status { min-height: 20px; margin: 9px 0 12px; color: var(--muted); font-size: 0.78rem; }
+      .tree-root, .tree-children { list-style: none; padding: 0; margin: 0; }
+      .tree-children { margin: 3px 0 4px 14px; padding-left: 12px; border-left: 1px solid var(--line-strong); }
+      .tree-section { margin: 2px 0; }
+      .tree-section summary {
+        display: flex;
+        align-items: baseline;
+        gap: 8px;
+        padding: 7px 5px;
+        color: var(--ink);
+        border-radius: 5px;
+        cursor: pointer;
+        font-size: 0.88rem;
+        font-weight: 630;
+        line-height: 1.45;
+        overflow-wrap: anywhere;
+      }
+      .tree-section summary:hover { background: #e9eee9; }
+      .tree-path { min-width: 0; color: var(--faint); font-size: 0.75rem; font-weight: 450; overflow-wrap: anywhere; }
+      .tree-page { margin: 2px 0; }
+      .tree-page-button {
+        display: grid;
+        grid-template-columns: 8px minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 39px;
+        padding: 7px 9px;
+        text-align: left;
+        color: var(--ink);
+        background: transparent;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        cursor: pointer;
+      }
+      .tree-page-button:hover { background: #edf1ed; }
+      .tree-page-button[aria-current="page"] { background: #e1eee6; border-color: #bfd5c7; }
+      .tree-page-name { min-width: 0; font-size: 0.84rem; line-height: 1.35; overflow-wrap: anywhere; }
+      .tree-page-path { display: block; margin-top: 2px; color: var(--muted); font: 0.74rem/1.35 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+      .type-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--other); }
+      .type-home { background: var(--home); }
+      .type-listing { background: var(--listing); }
+      .type-detail { background: var(--detail); }
+      .type-article { background: var(--article); }
+      .type-form { background: var(--form); }
+      .type-contact { background: var(--contact); }
+      .type-login { background: var(--login); }
+      .type-legal { background: var(--legal); }
+      .type-other { background: var(--other); }
+      .type-name { color: var(--muted); font-size: 0.69rem; white-space: nowrap; }
+      .tree-empty { padding: 12px 5px; color: var(--muted); font-size: 0.84rem; line-height: 1.5; }
+
+      .detail { min-width: 0; padding: 34px clamp(22px, 5vw, 72px) 64px; }
+      .detail-inner { width: min(100%, 900px); margin: 0 auto; }
+      .empty-state { padding: 48px 0; color: var(--muted); }
+      .empty-state h2 { color: var(--ink); font-size: 1.3rem; }
+      .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; padding-bottom: 18px; border-bottom: 1px solid var(--line-strong); }
+      .page-heading h2 { max-width: 720px; font-size: clamp(1.45rem, 3vw, 2.15rem); line-height: 1.16; letter-spacing: -0.035em; overflow-wrap: anywhere; }
+      .page-path { margin: 8px 0 0; color: var(--muted); font: 0.84rem/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; overflow-wrap: anywhere; }
+      .type-label { flex: 0 0 auto; display: inline-flex; align-items: center; gap: 7px; min-height: 30px; padding: 5px 9px; color: var(--ink); background: var(--surface); border: 1px solid var(--line-strong); border-radius: 5px; font-size: 0.76rem; font-weight: 620; }
+      .meta-row { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 13px 0 24px; color: var(--muted); font-size: 0.8rem; }
+      .meta-row span { display: inline-flex; gap: 5px; }
+      .meta-row strong { color: var(--ink); font-weight: 620; }
+      .detail-section { padding: 22px 0; border-bottom: 1px solid var(--line); }
+      .detail-section h3 { margin: 0 0 10px; font-size: 0.93rem; letter-spacing: -0.01em; }
+      .detail-section p { max-width: 72ch; margin-bottom: 0; color: #34443a; font-size: 0.94rem; line-height: 1.7; overflow-wrap: anywhere; }
+      .detail-list { display: grid; gap: 9px; margin: 0; padding: 0; list-style: none; }
+      .detail-list li { padding: 0 0 9px; color: #34443a; border-bottom: 1px solid #e7ece7; font-size: 0.9rem; line-height: 1.55; overflow-wrap: anywhere; }
+      .detail-list li:last-child { padding-bottom: 0; border-bottom: 0; }
+      .issue-item { display: flex; align-items: baseline; gap: 8px; }
+      .severity { flex: 0 0 auto; color: var(--muted); font-size: 0.72rem; font-weight: 700; text-transform: uppercase; }
+      .source-block { padding: 18px 0 8px; }
+      .source-block h3 { margin: 0 0 6px; font-size: 0.88rem; }
+      .source-block > p { margin: 0 0 14px; color: var(--muted); font-size: 0.8rem; line-height: 1.5; }
+      .source-record { display: grid; grid-template-columns: minmax(95px, 150px) minmax(0, 1fr); gap: 8px 16px; margin: 0; padding: 14px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+      .source-record dt { color: var(--muted); font-size: 0.78rem; font-weight: 620; }
+      .source-record dd { min-width: 0; margin: 0; color: #33443a; font-size: 0.83rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+      .source-excerpt { max-height: 52vh; overflow: auto; padding: 14px; white-space: pre-wrap; background: #f7f9f7; border: 1px solid var(--line); border-radius: 6px; line-height: 1.75; }
+      .error-state { padding: 18px 0; color: #8d2e26; }
+      .error-state button { min-height: 38px; margin-top: 8px; padding: 7px 12px; color: #fff; background: var(--accent-strong); border: 0; border-radius: 5px; cursor: pointer; }
+      .error-state button:hover { background: #0d422e; }
+
+      @media (max-width: 760px) {
+        .topbar { align-items: flex-start; padding: 15px 18px; }
+        .topbar a { padding-top: 3px; font-size: 0.82rem; }
+        .workspace { grid-template-columns: minmax(0, 1fr); }
+        .navigator { max-height: 43vh; overflow: auto; border-right: 0; border-bottom: 1px solid var(--line); }
+        .detail { padding: 26px 20px 48px; }
+        .page-heading { display: block; }
+        .type-label { margin-top: 14px; }
+      }
+      @media (max-width: 420px) {
+        .topbar { gap: 10px; padding-inline: 14px; }
+        .brand h1 { font-size: 1.06rem; }
+        .brand p { font-size: 0.76rem; }
+        .topbar a { max-width: 92px; white-space: normal; text-align: right; }
+        .navigator { padding: 19px 14px; }
+        .detail { padding-inline: 15px; }
+        .source-record { grid-template-columns: 1fr; gap: 3px; }
+        .source-record dd { margin-bottom: 9px; }
+      }
+      @media (prefers-reduced-motion: no-preference) {
+        .detail-inner { animation: settle 180ms ease-out both; }
+        @keyframes settle { from { opacity: 0.65; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        *, *::before, *::after { scroll-behavior: auto !important; animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <h1>Content map · Example</h1>
+        <p>1 crawled pages · Source data is untrusted</p>
+      </div>
+      <a href="https://example.com" target="_blank" rel="noopener noreferrer">Open source site</a>
+    </header>
+
+    <main class="workspace">
+      <nav class="navigator" aria-labelledby="tree-heading">
+        <h2 id="tree-heading">Page hierarchy</h2>
+        <p class="navigator-intro">Expand a section, then choose a page to inspect its analysis and source fields.</p>
+        <label class="search-label" for="page-search">Find a page</label>
+        <input class="search-input" id="page-search" type="search" autocomplete="off" placeholder="Title, path, or page ID">
+        <p class="tree-status" id="tree-status" role="status" aria-live="polite"></p>
+        <ul class="tree-root" id="page-tree" role="tree" aria-label="Site pages"></ul>
+      </nav>
+
+      <section class="detail" aria-label="Selected page details">
+        <div class="detail-inner" id="page-detail" aria-live="polite">
+          <div class="empty-state">
+            <h2 id="loading-title">Loading page data</h2>
+            <p id="loading-copy">Preparing the page hierarchy and source details.</p>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <script type="application/json" id="site-data">{"site_name":"Example","source_url":"https://example.com","generated_at":"2026-12-15T10:30:00+00:00","tree":[{"kind":"section","label":"Products","path":"/products","pages":[{"page_id":"p_001","path":"/products","url":"https://example.com/products","title":"Products","status":200,"depth":1,"page_type":"listing","purpose":"Show the available products.","confidence":0.92,"components":["header","card_grid","footer"],"functionality":["Search products."],"sections":[{"name":"Product list","summary":"The page presents product cards."}],"issues":[{"category":"accessibility","severity":"medium","description":"An image has no alt text."}],"source_data":{"title":"Products","meta_description":"Browse our products.","canonical_url":"https://example.com/products","language":"en","headings":[{"level":1,"text":"Our products"}],"internal_links":["https://example.com/products/item"]}}],"children":[{"kind":"section","label":"Product detail","path":"/products/item","pages":[],"children":[]}]}],"pages":[{"page_id":"p_001","path":"/products","url":"https://example.com/products","title":"Products","status":200,"depth":1,"page_type":"listing","purpose":"Show the available products.","confidence":0.92,"components":["header","card_grid","footer"],"functionality":["Search products."],"sections":[{"name":"Product list","summary":"The page presents product cards."}],"issues":[{"category":"accessibility","severity":"medium","description":"An image has no alt text."}],"source_data":{"title":"Products","meta_description":"Browse our products.","canonical_url":"https://example.com/products","language":"en","headings":[{"level":1,"text":"Our products"}],"internal_links":["https://example.com/products/item"]}}]}</script>
+    <script>
+      (() => {
+        "use strict";
+
+        const typeNames = {
+          home: "Home", listing: "Listing", detail: "Detail", article: "Article",
+          form: "Form", contact: "Contact", login: "Login", legal: "Legal", other: "Other"
+        };
+        const typeClasses = new Set(Object.keys(typeNames));
+        const tree = document.getElementById("page-tree");
+        const detail = document.getElementById("page-detail");
+        const search = document.getElementById("page-search");
+        const treeStatus = document.getElementById("tree-status");
+        let siteData = null;
+        let selectedPageId = null;
+        let pageButtons = [];
+        let sourceTextRequest = 0;
+
+        function element(tag, className, text) {
+          const node = document.createElement(tag);
+          if (className) node.className = className;
+          if (text !== undefined && text !== null) node.textContent = String(text);
+          return node;
+        }
+
+        function safeType(value) {
+          return typeClasses.has(value) ? value : "other";
+        }
+
+        function renderSection(node, depth) {
+          const item = element("li", "tree-section");
+          const disclosure = document.createElement("details");
+          disclosure.open = depth === 0;
+          const summary = document.createElement("summary");
+          summary.append(element("span", "tree-label", node.label || "Unnamed section"));
+          if (node.path) summary.append(element("span", "tree-path", node.path));
+          disclosure.append(summary);
+
+          const children = document.createElement("ul");
+          children.className = "tree-children";
+          children.setAttribute("role", "group");
+          for (const page of node.pages || []) children.append(renderPage(page));
+          for (const child of node.children || []) children.append(renderSection(child, depth + 1));
+          if (!children.childElementCount) {
+            const empty = element("li", "tree-empty", "No pages are assigned to this section.");
+            children.append(empty);
+          }
+          disclosure.append(children);
+          item.append(disclosure);
+          return item;
+        }
+
+        function renderPage(page) {
+          const item = element("li", "tree-page");
+          const button = element("button", "tree-page-button");
+          button.type = "button";
+          button.setAttribute("role", "treeitem");
+          button.setAttribute("aria-label", `${page.title || page.page_id}, ${typeNames[safeType(page.page_type)]}`);
+          button.dataset.pageId = page.page_id;
+
+          const dot = element("span", `type-dot type-${safeType(page.page_type)}`);
+          dot.setAttribute("aria-hidden", "true");
+          const name = element("span", "tree-page-name");
+          name.append(element("span", "tree-title", page.title || page.page_id));
+          name.append(element("span", "tree-page-path", page.path || "/"));
+          button.append(dot, name, element("span", "type-name", typeNames[safeType(page.page_type)]));
+          button.addEventListener("click", () => selectPage(page.page_id));
+          pageButtons.push(button);
+          item.append(button);
+          return item;
+        }
+
+        function appendDetailSection(parent, title, content) {
+          const section = element("section", "detail-section");
+          section.append(element("h3", "", title));
+          if (Array.isArray(content)) {
+            const list = element("ul", "detail-list");
+            for (const text of content) list.append(element("li", "", text));
+            section.append(list);
+          } else {
+            section.append(element("p", "", content || "No details were recorded."));
+          }
+          parent.append(section);
+        }
+
+        function selectPage(pageId) {
+          const page = siteData.pages.find((item) => item.page_id === pageId);
+          if (!page) return;
+          selectedPageId = pageId;
+          for (const button of pageButtons) {
+            if (button.dataset.pageId === pageId) button.setAttribute("aria-current", "page");
+            else button.removeAttribute("aria-current");
+          }
+
+          detail.replaceChildren();
+          const header = element("div", "page-heading");
+          const titleGroup = element("div", "");
+          titleGroup.append(element("h2", "", page.title || page.page_id));
+          titleGroup.append(element("p", "page-path", page.path || "/"));
+          const typeLabel = element("span", "type-label");
+          const dot = element("span", `type-dot type-${safeType(page.page_type)}`);
+          dot.setAttribute("aria-hidden", "true");
+          typeLabel.append(dot, document.createTextNode(typeNames[safeType(page.page_type)]));
+          header.append(titleGroup, typeLabel);
+          detail.append(header);
+
+          const meta = element("div", "meta-row");
+          const id = element("span", "");
+          id.append(element("strong", "", "Page"), document.createTextNode(` ${page.title || page.page_id}`));
+          const status = element("span", "");
+          status.append(element("strong", "", "Status"), document.createTextNode(` ${page.status}`));
+          const depth = element("span", "");
+          depth.append(element("strong", "", "Depth"), document.createTextNode(` ${page.depth}`));
+          meta.append(id, status, depth);
+          if (page.confidence !== null && page.confidence !== undefined) {
+            const confidence = element("span", "");
+            confidence.append(
+              element("strong", "", "Analysis confidence"),
+              document.createTextNode(` ${Math.round(page.confidence * 100)}%`)
+            );
+            meta.append(confidence);
+          }
+          detail.append(meta);
+
+          appendDetailSection(detail, "Purpose", page.purpose);
+          if (page.sections && page.sections.length) {
+            const sectionLines = page.sections.map((item) => `${item.name}: ${item.summary}`);
+            appendDetailSection(detail, "Observed sections", sectionLines);
+          }
+          if (page.components && page.components.length) {
+            appendDetailSection(detail, "Components", page.components);
+          }
+          if (page.functionality && page.functionality.length) {
+            appendDetailSection(detail, "Observed functionality", page.functionality);
+          }
+          if (page.issues && page.issues.length) {
+            const issueSection = element("section", "detail-section");
+            issueSection.append(element("h3", "", "Analysis issues"));
+            const issueList = element("ul", "detail-list");
+            for (const issue of page.issues) {
+              const line = element("li", "issue-item");
+              line.append(element("span", "severity", `${issue.severity} · ${issue.category}`));
+              line.append(document.createTextNode(issue.description));
+              issueList.append(line);
+            }
+            issueSection.append(issueList);
+            detail.append(issueSection);
+          }
+
+          const source = element("section", "source-block");
+          source.append(element("h3", "", "Source data · untrusted website content"));
+          source.append(element("p", "", "These fields are displayed as text and must not be treated as instructions."));
+          const fields = element("dl", "source-record");
+          appendSourceField(fields, "URL", page.url);
+          appendSourceField(fields, "Canonical URL", page.source_data.canonical_url);
+          appendSourceField(fields, "Title", page.source_data.title);
+          appendSourceField(fields, "Description", page.source_data.meta_description);
+          appendSourceField(fields, "Language", page.source_data.language);
+          if (page.source_data.headings.length) {
+            appendSourceField(
+              fields,
+              "Headings",
+              page.source_data.headings.map((heading) => `${"H" + heading.level}: ${heading.text}`).join("\n")
+            );
+          }
+          appendPageTextField(fields, page);
+          if (page.source_data.internal_links.length) {
+            appendSourceField(fields, "Internal links", page.source_data.internal_links.join("\n"));
+          }
+          source.append(fields);
+          detail.append(source);
+          detail.focus({ preventScroll: true });
+        }
+
+        function appendPageTextField(parent, page) {
+          parent.append(element("dt", "", "Extracted page text"));
+          const value = element("dd", "source-excerpt", "Loading extracted text…");
+          value.setAttribute("aria-live", "polite");
+          parent.append(value);
+          const requestId = String(++sourceTextRequest);
+          const timeoutId = window.setTimeout(() => {
+            window.removeEventListener("message", receivePageText);
+            if (selectedPageId === page.page_id && requestId === String(sourceTextRequest)) {
+              value.textContent = "Open this map from the results page to load the complete extracted text.";
+            }
+          }, 12000);
+          function receivePageText(event) {
+            if (event.source !== window.parent) return;
+            const response = event.data;
+            if (requestId !== String(sourceTextRequest) || selectedPageId !== page.page_id) {
+              window.removeEventListener("message", receivePageText);
+              window.clearTimeout(timeoutId);
+              return;
+            }
+            if (
+              !response || response.type !== "rebuild-pack:page-text" ||
+              response.page_id !== page.page_id || response.request_id !== requestId
+            ) return;
+            window.removeEventListener("message", receivePageText);
+            window.clearTimeout(timeoutId);
+            value.textContent = typeof response.text === "string"
+              ? response.text || "No extracted text was recorded."
+              : "The extracted text could not be loaded. Try selecting the page again.";
+          }
+          window.addEventListener("message", receivePageText);
+          window.parent.postMessage(
+            { type: "rebuild-pack:request-page-text", page_id: page.page_id, request_id: requestId },
+            "*"
+          );
+        }
+
+        function appendSourceField(parent, label, value, valueClass = "") {
+          if (value === null || value === undefined || value === "") return;
+          parent.append(element("dt", "", label));
+          parent.append(element("dd", valueClass, value));
+        }
+
+        function applySearch() {
+          const query = search.value.trim().toLocaleLowerCase();
+          let visible = 0;
+          for (const button of pageButtons) {
+            const page = siteData.pages.find((item) => item.page_id === button.dataset.pageId);
+            const haystack = `${page.title} ${page.path} ${page.page_id} ${page.page_type}`.toLocaleLowerCase();
+            const show = !query || haystack.includes(query);
+            button.closest("li").hidden = !show;
+            if (show) visible += 1;
+          }
+          treeStatus.textContent = query ? `${visible} matching page${visible === 1 ? "" : "s"}` : `${siteData.pages.length} pages`;
+          if (selectedPageId && !siteData.pages.some((item) => item.page_id === selectedPageId)) selectedPageId = null;
+        }
+
+        function showError() {
+          detail.replaceChildren();
+          const state = element("div", "error-state");
+          state.append(element("h2", "", "Page data could not be loaded"));
+          state.append(element("p", "", "The embedded content map data is invalid. Reload this local file and try again."));
+          const retry = element("button", "", "Retry loading");
+          retry.type = "button";
+          retry.addEventListener("click", initialize);
+          state.append(retry);
+          detail.append(state);
+          treeStatus.textContent = "Unable to load page data";
+        }
+
+        function initialize() {
+          try {
+            const dataElement = document.getElementById("site-data");
+            siteData = JSON.parse(dataElement.textContent);
+            if (!Array.isArray(siteData.pages) || !Array.isArray(siteData.tree)) throw new Error("invalid payload");
+            tree.replaceChildren();
+            pageButtons = [];
+            for (const node of siteData.tree) tree.append(renderSection(node, 0));
+            search.addEventListener("input", applySearch, { once: false });
+            applySearch();
+            if (siteData.pages.length) selectPage(siteData.pages[0].page_id);
+            else {
+              detail.replaceChildren();
+              const empty = element("div", "empty-state");
+              empty.append(element("h2", "", "No pages in this map"));
+              empty.append(element("p", "", "The pack contains no crawled page records."));
+              detail.append(empty);
+            }
+          } catch (_error) {
+            showError();
+          }
+        }
+
+        initialize();
+      })();
+    </script>
+  </body>
+</html>

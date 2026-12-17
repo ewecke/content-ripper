@@ -1,0 +1,32 @@
+{
+  "site_purpose": "Present the company's products.",
+  "audience": "Potential customers.",
+  "information_architecture": [
+    {
+      "path": "/products",
+      "label": "Products",
+      "children": [
+        {"path": "/products/item", "label": "Product detail", "children": []}
+      ]
+    }
+  ],
+  "content_types": [
+    {
+      "name": "Product",
+      "fields": [{"name": "title", "type": "text", "required": true}],
+      "source_pages": ["p_001"]
+    }
+  ],
+  "reusable_components": [{"name": "Product card", "used_in": ["p_001"]}],
+  "improvements": [
+    {
+      "priority": "medium",
+      "issue": "Product images have missing alt text.",
+      "pages": ["p_001"],
+      "suggestion": "Add descriptive alternative text.",
+      "effort": "low"
+    }
+  ],
+  "redirects": [{"from": "/old-product", "to": "/products/item", "reason": "Renamed page."}],
+  "open_questions": ["Are products available in multiple variants?"]
+}

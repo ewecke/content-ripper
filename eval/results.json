@@ -1,0 +1,53 @@
+{
+  "generated_at": "2026-12-17T00:37:04.051706+00:00",
+  "evaluation_scope": "local fixture crawl only; no model requests or public site fetches",
+  "fixture_crawl_checks": {
+    "static": {
+      "crawl_coverage_percent": 100.0,
+      "broken_link_recall_percent": 100.0,
+      "pages_crawled": 20,
+      "duration_seconds": 0.062,
+      "warnings": []
+    },
+    "wordpress": {
+      "crawl_coverage_percent": 100.0,
+      "broken_link_recall_percent": 100.0,
+      "pages_crawled": 20,
+      "duration_seconds": 0.061,
+      "warnings": []
+    },
+    "js_heavy": {
+      "crawl_coverage_percent": 100.0,
+      "broken_link_recall_percent": 100.0,
+      "pages_crawled": 20,
+      "duration_seconds": 0.045,
+      "warnings": []
+    }
+  },
+  "fixture_compliance": {
+    "checks": {
+      "minimum_one_second_interval": true,
+      "identified_user_agent_and_allowed_robots": true,
+      "robots_disallow_stops_crawl": true
+    },
+    "value": 100.0,
+    "passed": true
+  },
+  "generator_contract_check": {
+    "validated": true,
+    "files": 9,
+    "fixture_pages": 1
+  },
+  "runs": {},
+  "human_rating": {
+    "value": null,
+    "target": "average >= 4.0 from 3 reviewers",
+    "status": "not_evaluated",
+    "reason": "Provide a reviewer CSV."
+  },
+  "notes": [
+    "LLM metrics require completed run directories passed with --run KIND=PATH.",
+    "Human rating requires three independent scores in a reviewer CSV.",
+    "Broken-link recall uses the manually declared fixture path labels."
+  ]
+}

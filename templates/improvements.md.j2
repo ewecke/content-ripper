@@ -1,0 +1,14 @@
+# Improvements — {{ site_name | md }}
+
+This list combines synthesis recommendations with deterministic checks over the crawled page
+records. Deterministic issues are directly observable; confirm proposed changes with the site owner.
+
+{% if synthesis.improvements %}
+| Priority | Issue | Affected pages | Recommendation | Effort |
+|---|---|---|---|---|
+{% for item in synthesis.improvements %}
+| {{ item.priority | upper }} | {{ item.issue | md }} | {% for page_id in item.pages %}{{ page_labels.get(page_id, page_id) | code }}{% if not loop.last %}, {% endif %}{% else %}Site-wide / unspecified{% endfor %} | {{ item.suggestion | md }} | {{ item.effort }} |
+{% endfor %}
+{% else %}
+No improvement items were returned or detected. This does not mean that the site has no issues.
+{% endif %}

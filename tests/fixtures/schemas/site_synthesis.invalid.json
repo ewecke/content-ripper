@@ -1,0 +1,18 @@
+{
+  "site_purpose": "Present the company's products.",
+  "audience": "Potential customers.",
+  "information_architecture": [],
+  "content_types": [],
+  "reusable_components": [],
+  "improvements": [
+    {
+      "priority": "urgent",
+      "issue": "Some issue.",
+      "pages": [],
+      "suggestion": "Fix it.",
+      "effort": "low"
+    }
+  ],
+  "redirects": [],
+  "open_questions": []
+}

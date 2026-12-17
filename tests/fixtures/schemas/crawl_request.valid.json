@@ -1,0 +1,8 @@
+{
+  "url": "https://example.com",
+  "max_pages": 50,
+  "max_depth": 3,
+  "render_js": true,
+  "output_language": "en-GB",
+  "authorization_confirmed": true
+}

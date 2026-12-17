@@ -1,0 +1,25 @@
+services:
+  rebuild-pack:
+    build: .
+    env_file:
+      - .env
+    environment:
+      DATA_DIR: /app/data
+      FRONTEND_URL: http://localhost:8000
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - rebuild-pack-data:/app/data
+    init: true
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 2g
+    cpus: 2
+    pids_limit: 256
+
+volumes:
+  rebuild-pack-data:

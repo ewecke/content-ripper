@@ -1,0 +1,15 @@
+{
+  "page_id": "p_001",
+  "url": "https://example.com/products",
+  "status": 99,
+  "title": "Products",
+  "meta_description": null,
+  "headings": [],
+  "main_text": "",
+  "links": {"internal": [], "external": [], "broken": []},
+  "forms": [],
+  "images": [],
+  "detected_tech": [],
+  "depth": 1,
+  "fetched_at": "2026-12-15T10:00:00Z"
+}

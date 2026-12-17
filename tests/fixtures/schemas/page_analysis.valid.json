@@ -1,0 +1,25 @@
+{
+  "page_id": "p_001",
+  "page_type": "listing",
+  "purpose": "Show the available products.",
+  "sections": [
+    {
+      "name": "Product list",
+      "summary": "The page presents product cards.",
+      "evidence": ["h1: Our products"]
+    }
+  ],
+  "components": ["header", "card_grid", "footer"],
+  "functionality": [
+    {"description": "Search products.", "evidence": ["form action=/search"]}
+  ],
+  "issues": [
+    {
+      "category": "accessibility",
+      "severity": "medium",
+      "description": "An image has no alt text.",
+      "evidence": ["image missing alt text: /images/product.jpg"]
+    }
+  ],
+  "confidence": 0.92
+}

@@ -1,0 +1,27 @@
+{
+  "site_name": "Example",
+  "source_origin": "https://example.com",
+  "generated_at": "2026-12-15T10:30:00+00:00",
+  "tree": [
+    {
+      "path": "/products",
+      "label": "Products",
+      "children": [
+        {
+          "path": "/products/item",
+          "label": "Product detail",
+          "children": []
+        }
+      ]
+    }
+  ],
+  "pages": [
+    {
+      "page_id": "p_001",
+      "path": "/products",
+      "url": "https://example.com/products",
+      "page_type": "listing",
+      "depth": 1
+    }
+  ]
+}

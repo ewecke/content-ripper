@@ -1,0 +1,64 @@
+# {{ page.display_name | md }}
+
+**Page type:** {{ page.page_type | md }}  
+**Observed path:** {{ page.path | code }}  
+**Source record:** {{ page.page_id | code }}
+
+## Purpose
+
+{{ page.purpose | md }}
+
+{% if page.analysis %}
+## Sections and components
+
+{% if page.analysis.sections %}
+{% for section in page.analysis.sections %}
+### {{ section.name | md }}
+
+{{ section.summary | md }}
+{% endfor %}
+{% else %}
+No named sections were identified in the analysis.
+{% endif %}
+
+{% if page.analysis.components %}
+**Components:** {% for component in page.analysis.components %}{{ component | md }}{% if not loop.last %}, {% endif %}{% endfor %}
+{% else %}
+**Components:** None identified.
+{% endif %}
+
+{% if page.analysis.functionality %}
+## Observed functionality
+
+{% for item in page.analysis.functionality %}
+- {{ item.description | md }}
+{% endfor %}
+{% endif %}
+
+{% if page.analysis.issues %}
+## Issues noted in analysis
+
+{% for issue in page.analysis.issues %}
+- **{{ issue.severity | upper }} / {{ issue.category | md }}:** {{ issue.description | md }}
+{% endfor %}
+{% endif %}
+{% else %}
+No validated page analysis is available for this record. Use the source data below for manual
+review.
+{% endif %}
+
+## Extracted page text (untrusted source data)
+
+{{ page.source_text | md_block }}
+
+## Evidence excerpts (untrusted source data)
+
+{{ page.evidence_fence_open }}
+{{ page.evidence_json }}
+{{ page.evidence_fence_close }}
+
+## Crawled page metadata (untrusted source data; extracted text is in the section above)
+
+{{ page.source_fence_open }}
+{{ page.source_json }}
+{{ page.source_fence_close }}

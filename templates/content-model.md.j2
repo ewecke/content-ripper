@@ -1,0 +1,35 @@
+# Content model — {{ site_name | md }}
+
+The types and fields below were inferred from the validated per-page analyses. Confirm field
+requirements and ownership with the site owner before building an import or editing workflow.
+
+{% if synthesis.content_types %}
+{% for content_type in synthesis.content_types %}
+## {{ content_type.name | md }}
+
+| Field | Type | Required |
+|---|---|---|
+{% for field in content_type.fields %}
+| {{ field.name | md }} | {{ field.type | md }} | {{ "yes" if field.required else "no" }} |
+{% else %}
+| No fields were identified | — | — |
+{% endfor %}
+
+Source pages: {% for page_id in content_type.source_pages %}{{ page_labels.get(page_id, page_id) | md }} ({{ page_id | code }}){% if not loop.last %}, {% endif %}{% else %}None linked{% endfor %}.
+{% endfor %}
+{% else %}
+No reusable content types were established from the available page analyses. Confirm the content
+types with the site owner before creating CMS schemas.
+{% endif %}
+
+## Reusable components
+
+{% if synthesis.reusable_components %}
+| Component | Used on pages |
+|---|---|
+{% for component in synthesis.reusable_components %}
+| {{ component.name | md }} | {% for page_id in component.used_in %}{{ page_labels.get(page_id, page_id) | md }} ({{ page_id | code }}){% if not loop.last %}, {% endif %}{% else %}Not linked{% endfor %} |
+{% endfor %}
+{% else %}
+No reusable components were identified in the supplied page analyses.
+{% endif %}

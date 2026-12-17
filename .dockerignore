@@ -1,0 +1,17 @@
+.env
+.env.*
+.git
+.venv
+__pycache__
+.pytest_cache
+.ruff_cache
+node_modules
+frontend/node_modules
+frontend/dist
+data
+dist
+build
+*.egg-info
+tests
+eval
+output-exemple
