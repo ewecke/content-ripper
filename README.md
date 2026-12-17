@@ -17,6 +17,12 @@ flowchart LR
     S --> G[Deterministic pack generator]
     G --> F[Brief, page docs, map, model, recommendations]
     F --> UI[React progress and downloads]
+    UI -->|files or ZIP| D[Download to browser]
+    UI -->|user authorizes export| O[Google OAuth]
+    O -->|authorization code| API
+    API -->|create spreadsheet and write tabs| SH[Google Sheets API]
+    API -. cleanup on failed export .-> DR[Google Drive API]
+    SH -->|spreadsheet link| UI
 ```
 
 ## How a run works
@@ -158,26 +164,28 @@ reviewer data as `not_evaluated`.
 ### Current results
 
 The local mock results below verify the crawler and generator contracts. Mock transports skip real
-network delays, and no model calls were made; these figures do not establish production throughput,
-LLM accuracy, or cost.
+network delays, and no model calls were made for this offline evaluation; these figures do not
+establish production throughput, LLM accuracy, or cost.
 
 | Success measure | Stage 1 target | Current result |
 |---|---:|---|
 | Crawl coverage | ≥ 90% | 100% on each 20-page local fixture |
-| LLM JSON schema validity | 100% | Not evaluated; no model-backed run supplied |
-| Page type accuracy | ≥ 85% | Not evaluated; no model-backed run supplied |
-| Verifiable evidence | ≥ 95% | Not evaluated; no model-backed run supplied |
+| LLM JSON schema validity | 100% | One synthetic page response recorded; a full-run rate has not been measured |
+| Page type accuracy | ≥ 85% | Not evaluated; no labeled model-backed site run supplied |
+| Verifiable evidence | ≥ 95% | One synthetic response is documented; the full-run metric has not been scored |
 | Broken-link recall | ≥ 90% | 100% on the labeled `/missing` fixture links |
 | Time for 50 pages | ≤ 5 minutes | Not evaluated; mocks omit network delay and model latency |
-| Estimated LLM cost for 50 pages | ≤ US$1.00 | Not evaluated; no model calls made |
+| Estimated LLM cost for 50 pages | ≤ US$1.00 | Not evaluated; one synthetic call estimated at US$0.0003151 |
 | Complete validated Rebuild Pack | 100% | Passed for the checked-in generator fixture (9 files) |
 | Human rating from 3 reviewers | Average ≥ 4.0/5 | Awaiting independent reviews |
 | `robots.txt` and rate-limit compliance | 100% | 100% across local compliance checks |
 
-The saved offline report is [eval/results.json](eval/results.json). It contains no model-backed
-site runs; a separate, one-page synthetic model response is recorded in
-`documentation/evidence/llm-page-analysis.json`. The evaluation methodology and score inputs are
-in [run_eval.py](eval/run_eval.py) and `eval/labels/`.
+The saved offline report is [eval/results.json](eval/results.json). Its crawl and generator results
+come from local fixtures and it contains no completed model-backed site runs. Separately, one
+synthetic page analysis was sent to the model; its response, source fixture, and estimated token cost
+are recorded in [the model evidence](documentation/evidence/llm-page-analysis.json). That single
+sample does not establish site-level accuracy, coverage, or cost for a 50-page run. The evaluation
+methodology and score inputs are in [run_eval.py](eval/run_eval.py) and `eval/labels/`.
 
 ## Project map and contracts
 
