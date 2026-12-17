@@ -59,6 +59,7 @@ def test_url_validation_rejects_hostile_or_invalid_urls(url: str) -> None:
 @pytest.mark.parametrize("hostname", ["2130706433", "0x7f000001", "127.1"])
 def test_url_validation_rejects_legacy_loopback_ip_forms(hostname: str) -> None:
     """Test url validation rejects legacy loopback ip forms."""
+
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
         """Return the DNS answers configured for this URL validation case."""
         return ("127.0.0.1",)
@@ -69,6 +70,7 @@ def test_url_validation_rejects_legacy_loopback_ip_forms(hostname: str) -> None:
 
 def test_url_validation_rejects_mixed_public_and_private_dns_answers() -> None:
     """Test url validation rejects mixed public and private dns answers."""
+
     async def resolver(_host: str, _port: int) -> tuple[str, ...]:
         """Return the DNS answers configured for this URL validation case."""
         return ("93.184.216.34", "10.0.0.2")
@@ -241,6 +243,7 @@ def test_safe_fetcher_re_resolves_and_blocks_dns_rebinding_on_redirect() -> None
 
 def test_safe_fetcher_caps_response_body_size() -> None:
     """Test safe fetcher caps response body size."""
+
     async def handler(request: httpx.Request) -> httpx.Response:
         """Return a controlled HTTP response for the mocked API request."""
         return httpx.Response(200, content=b"x" * 20, request=request)

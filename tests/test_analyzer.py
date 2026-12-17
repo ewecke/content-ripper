@@ -255,6 +255,7 @@ def test_analysis_cache_skips_repeated_model_call(tmp_path: Path) -> None:
 
 def test_analyzer_limits_concurrent_calls_to_five(tmp_path: Path) -> None:
     """Test analyzer limits concurrent calls to five."""
+
     class SlowResponses(FakeResponses):
         active = 0
         peak = 0
@@ -281,6 +282,7 @@ def test_analyzer_limits_concurrent_calls_to_five(tmp_path: Path) -> None:
 
 def test_rate_limit_retries_use_exponential_backoff(tmp_path: Path) -> None:
     """Test rate limit retries use exponential backoff."""
+
     class FakeRateLimitError(Exception):
         pass
 

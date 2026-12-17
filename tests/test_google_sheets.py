@@ -140,6 +140,7 @@ def test_google_export_deletes_partial_spreadsheet_after_api_failure() -> None:
 
 def test_google_export_reports_when_partial_spreadsheet_cannot_be_deleted() -> None:
     """Test google export reports when partial spreadsheet cannot be deleted."""
+
     def handler(request: httpx.Request) -> httpx.Response:
         """Return a controlled HTTP response for the mocked API request."""
         if request.method == "POST" and request.url.path.endswith("/spreadsheets"):
