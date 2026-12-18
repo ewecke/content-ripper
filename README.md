@@ -221,12 +221,3 @@ methodology and score inputs are in [run_eval.py](eval/run_eval.py) and `eval/la
   persistent user identity. Keep it on loopback or a trusted private network; do not expose the
   current service publicly. See [the security review](documentation/SECURITY_REVIEW.md).
 
-## Project status
-
-Stages 1–7 are implemented. Stage 8's local evaluation, security review, container configuration,
-and release evidence are in progress. ZIP and Google Sheets flows have local mocked contract tests;
-a successful live Sheets export screenshot is saved in `documentation/evidence/`; live OAuth
-failure-path checks remain pending. One synthetic page has a saved real model response, but
-model-backed site benchmarks and the three-person review remain unevaluated. The recorded demo and
-final submission remain release tasks. Public deployment is out of scope for this local MVP. See
-`documentation/IMPLEMENTATION_PLAN.md` and `documentation/contracts.md` for current project details.
