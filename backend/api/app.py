@@ -392,23 +392,35 @@ def create_app(
         try:
             progress = run_manager.get(run_id, owner_id=request.state.owner_id)
             if progress.status != "completed":
-                return _frontend_export_redirect(configured.frontend_url, "not_ready")
+                return _frontend_export_redirect(
+                    configured.frontend_url, "not_ready", run_id=run_id
+                )
             run_manager.resolve_private_export(run_id, owner_id=request.state.owner_id)
             existing_url = run_manager.get_google_export_result(
                 run_id,
                 owner_id=request.state.owner_id,
             )
         except (RunNotFoundError, RunStorageError):
-            return _frontend_export_redirect(configured.frontend_url, "run_unavailable")
+            return _frontend_export_redirect(
+                configured.frontend_url, "run_unavailable", run_id=run_id
+            )
         if existing_url:
             _store_google_export_result(
                 application.state.google_export_results,
                 request.state.owner_id,
-                {"status": "success", "spreadsheet_url": existing_url},
+                {
+                    "status": "success",
+                    "spreadsheet_url": existing_url,
+                    "run_id": run_id,
+                },
             )
-            return _frontend_export_redirect(configured.frontend_url, "success")
+            return _frontend_export_redirect(
+                configured.frontend_url, "success", run_id=run_id
+            )
         if not configured.google_oauth_client_id or not configured.google_oauth_client_secret:
-            return _frontend_export_redirect(configured.frontend_url, "unavailable")
+            return _frontend_export_redirect(
+                configured.frontend_url, "unavailable", run_id=run_id
+            )
 
         now = time.monotonic()
         attempts = application.state.google_oauth_attempts
@@ -426,7 +438,9 @@ def create_app(
             )
         lock_key = (request.state.owner_id, run_id)
         if lock_key in application.state.google_export_run_locks:
-            return _frontend_export_redirect(configured.frontend_url, "in_progress")
+            return _frontend_export_redirect(
+                configured.frontend_url, "in_progress", run_id=run_id
+            )
 
         state = secrets.token_urlsafe(32)
         verifier = secrets.token_urlsafe(64)
@@ -488,10 +502,13 @@ def create_app(
                 return _frontend_export_redirect(
                     configured.frontend_url,
                     "cancelled" if provider_error == "access_denied" else "failed",
+                    run_id=attempt.run_id,
                 )
             code = query.get("code", [""])[0]
             if not code or len(code) > 4096:
-                return _frontend_export_redirect(configured.frontend_url, "failed")
+                return _frontend_export_redirect(
+                    configured.frontend_url, "failed", run_id=attempt.run_id
+                )
 
             async with httpx.AsyncClient(timeout=httpx.Timeout(15.0, connect=5.0)) as client:
                 token_response = await client.post(
@@ -536,7 +553,11 @@ def create_app(
             _store_google_export_result(
                 application.state.google_export_results,
                 owner_id,
-                {"status": "success", "spreadsheet_url": spreadsheet_url},
+                {
+                    "status": "success",
+                    "spreadsheet_url": spreadsheet_url,
+                    "run_id": attempt.run_id,
+                },
             )
             result_status = "success"
         except GoogleSheetsExportError as exc:
@@ -545,7 +566,9 @@ def create_app(
             result_status = "failed"
         finally:
             application.state.google_export_run_locks.pop(lock_key, None)
-        return _frontend_export_redirect(configured.frontend_url, result_status)
+        return _frontend_export_redirect(
+            configured.frontend_url, result_status, run_id=attempt.run_id
+        )
 
     @application.get("/oauth/google/result")
     async def google_export_result(request: Request) -> dict[str, str | None]:
@@ -553,7 +576,22 @@ def create_app(
         result = application.state.google_export_results.pop(request.state.owner_id, None)
         if result is None:
             raise HTTPException(status_code=404, detail="No Google export result is available.")
-        return result
+        public_result = {
+            key: result.get(key)
+            for key in ("status", "spreadsheet_url")
+        }
+        if request.query_params.get("restore_context") == "1":
+            run_id = result.get("run_id")
+            if isinstance(run_id, str):
+                public_result["run_id"] = run_id
+                try:
+                    public_result["source_url"] = run_manager.get_source_url(
+                        run_id,
+                        owner_id=request.state.owner_id,
+                    )
+                except RunNotFoundError:
+                    public_result["source_url"] = None
+        return public_result
 
     @application.delete("/runs/{run_id}", status_code=204)
     async def delete_run(run_id: str, request: Request) -> Response:
@@ -575,9 +613,16 @@ def create_app(
 app = create_app()
 
 
-def _frontend_export_redirect(frontend_url: str, result: str) -> RedirectResponse:
+def _frontend_export_redirect(
+    frontend_url: str,
+    result: str,
+    *,
+    run_id: str | None = None,
+) -> RedirectResponse:
     """Build the frontend redirect that reports a Google export outcome."""
     destination = f"{frontend_url}/?google_export={quote(result, safe='')}"
+    if run_id:
+        destination += f"&run_id={quote(run_id, safe='')}"
     return RedirectResponse(
         destination,
         status_code=303,

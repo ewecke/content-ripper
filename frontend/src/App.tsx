@@ -148,17 +148,22 @@ function App() {
     if (!exportStatus) return;
 
     const pendingRunId = window.sessionStorage.getItem("google_export_run");
+    // sessionStorage is scoped by port; use the callback's run ID if OAuth changed origins.
+    const returnedRunId = params.get("run_id");
     const pendingUrl = window.sessionStorage.getItem("google_export_source_url");
+    const runId = pendingRunId || returnedRunId;
     window.sessionStorage.removeItem("google_export_run");
     window.sessionStorage.removeItem("google_export_source_url");
     window.history.replaceState({}, "", window.location.pathname);
     if (pendingUrl) setUrl(pendingUrl);
-    if (pendingRunId) void loadSnapshot(pendingRunId);
+    if (runId) void loadSnapshot(runId);
 
     if (exportStatus === "success") {
       setSheetsLoading(true);
       void getGoogleExportResult()
         .then((result) => {
+          if (!runId && result.run_id) void loadSnapshot(result.run_id);
+          if (!pendingUrl && result.source_url) setUrl(result.source_url);
           if (result.status === "success" && result.spreadsheet_url) {
             setSheetsUrl(result.spreadsheet_url);
             setSheetsMessage("Your private spreadsheet is ready.");

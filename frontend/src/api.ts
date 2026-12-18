@@ -87,6 +87,8 @@ export async function getPageText(runId: string, pageId: string): Promise<string
 export interface GoogleExportResult {
   status: "success" | "failed" | "cleanup_failed";
   spreadsheet_url: string | null;
+  run_id: string | null;
+  source_url: string | null;
 }
 
 /** Build the backend URL that begins Google OAuth for this run. */
@@ -96,7 +98,7 @@ export function googleExportUrl(runId: string): string {
 
 /** Retrieve the export result saved for the current browser session. */
 export function getGoogleExportResult(): Promise<GoogleExportResult> {
-  return requestJson<GoogleExportResult>("/oauth/google/result");
+  return requestJson<GoogleExportResult>("/oauth/google/result?restore_context=1");
 }
 
 /** Fetch the generated pack as a ZIP archive. */

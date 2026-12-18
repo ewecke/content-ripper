@@ -49,6 +49,7 @@ Pipeline = Callable[..., Any]
 class _RunRecord:
     progress: RunProgress
     owner_id: str | None = None
+    source_url: str = ""
     task: asyncio.Task[None] | None = None
     generated_files: set[str] = field(default_factory=set)
     sequence: int = 0
@@ -135,6 +136,7 @@ class RunManager:
             record = _RunRecord(
                 progress=progress,
                 owner_id=owner_id,
+                source_url=str(request.url),
                 history=deque(maxlen=_MAX_EVENT_HISTORY),
             )
             self._records[run_id] = record
@@ -210,6 +212,10 @@ class RunManager:
     def get(self, run_id: str, *, owner_id: str | None = None) -> RunProgress:
         """Return progress for a run after checking its owner."""
         return self._require_record(run_id, owner_id=owner_id).progress
+
+    def get_source_url(self, run_id: str, *, owner_id: str | None = None) -> str:
+        """Return the submitted source URL after checking the run owner."""
+        return self._require_record(run_id, owner_id=owner_id).source_url
 
     def exists(self, run_id: str) -> bool:
         """Check whether a run record is present."""
